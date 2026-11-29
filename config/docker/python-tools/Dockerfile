@@ -20,10 +20,10 @@
 # reaches the runtime image. The same base in both stages keeps the venv's
 # interpreter symlink valid.
 #
-# The image is versioned independently of the tools it holds: bump its tag in
-# publish-tool-images.yml when any ARG below changes, then re-pin the
-# docker_wrapper image[] entries and the yamllint pre-commit hook to the new
-# digest.
+# The image is versioned independently of the tools it holds: when any ARG
+# below changes, publish-tool-images.yml publishes the next patch tag on its
+# own; then re-pin the docker_wrapper image[] entries and the yamllint
+# pre-commit hook to the tag@digest in that run's job summary.
 
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS build
 
