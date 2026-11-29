@@ -209,8 +209,7 @@ known_cmd['serena']=1
 # Extra arguments are forwarded ("$@", same pattern as spec_workflow() above)
 # so a caller can add engagement-specific flags — e.g. --allowed-origins to
 # restrict the server to the stack under test — without editing this file.
-# Register per-repo at LOCAL scope (like context7 — this is per-engagement,
-# not always-on):
+# Register per-repo at LOCAL scope (this is per-engagement, not always-on):
 #   claude mcp add playwright -- mymcp playwright
 # --pull=always for the reason serena() above states.
 playwright() {
@@ -241,7 +240,7 @@ known_cmd['playwright']=1
 # ephemeral).
 #
 # Register once at LOCAL scope in the repo that needs it (docs lookup is
-# per-repo, like context7 — MCP servers are not configured in settings.json):
+# per-repo — MCP servers are not configured in settings.json):
 #   claude mcp add SuperhumanDocs -- mymcp superhuman
 # NOTE: the server also advertises OAuth; if a client ignores this header and
 # falls back to OAuth discovery, that is the known upstream quirk to check.
