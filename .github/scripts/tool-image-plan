@@ -15,6 +15,7 @@
 # prints hash=, tag=, build= and reason= lines for $GITHUB_OUTPUT:
 #
 #   no tag in the series          -> build <series>.0
+#   the registry refuses the read -> build, with an empty tag= (unknown)
 #   its label equals the hash     -> build=false, tag is that tag
 #   label differs or is missing   -> build <series>.<n+1>
 #
@@ -100,10 +101,12 @@ http_get() {
 }
 
 #------------------------------------------------------------------------------
-# Print every tag of <image> (registry/name), one per line. A denial or an
-# unknown repository prints nothing: a credential that cannot read a package
-# cannot push to it either. Any other failure stops the run, because reading
-# an outage as "no tags" would pick a tag that may already exist.
+# Print every tag of <image> (registry/name), one per line. An unknown
+# repository prints nothing. A denial prints nothing and returns 3, so the
+# plan can say the series is unknown rather than empty (a fork PR's token,
+# #746); a credential that cannot read a package cannot push to it either.
+# Any other failure stops the run, because reading an outage as "no tags"
+# would pick a tag that may already exist.
 list_tags() {
   local image=$1 host=${1%%/*} name=${1#*/} auth='' out code body tok
 
@@ -118,7 +121,7 @@ list_tags() {
 
   case $code in
     200) ;;
-    401 | 403) return 0 ;;
+    401 | 403) return 3 ;;
     *) die "cannot list tags of $image: token request returned $code" ;;
   esac
 
@@ -135,7 +138,8 @@ list_tags() {
   case $code in
     200) jq -r '.tags // [] | .[]' <<< "$body" \
       || die "cannot list tags of $image: unreadable tag list" ;;
-    401 | 403 | 404) return 0 ;;
+    401 | 403) return 3 ;;
+    404) return 0 ;;
     *) die "cannot list tags of $image: tag list returned $code" ;;
   esac
 }
@@ -166,12 +170,23 @@ cmd_plan() {
   (($# == 4)) || die "usage: $selfname plan <image> <series> <context> <modules>"
 
   local image=$1 series=$2 ctx=$3 modules=$4 hash tags t n high=-1 current
+  local rc=0
 
   [[ $series =~ ^[0-9]+(\.[0-9]+)*$ ]] \
     || die "series must be dotted numbers, not '$series'"
 
   hash=$(hash_inputs "$ctx" "$modules")
-  tags=$(list_tags "$image")
+  tags=$(list_tags "$image") || rc=$?
+
+  # 3 is a denial; anything else non-zero already reported its error.
+  if ((rc == 3)); then
+    printf 'hash=%s\ntag=\nbuild=true\nreason=%s\n' "$hash" \
+      "registry unreadable with this credential, so the next $series tag is unknown"
+    return 0
+
+  elif ((rc != 0)); then
+    exit "$rc"
+  fi
 
   while IFS= read -r t; do
     [[ $t == "$series".* ]] || continue

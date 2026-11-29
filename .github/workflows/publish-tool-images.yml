@@ -115,7 +115,9 @@ jobs:
           build=$(sed -n 's/^build=//p' <<<"$plan")
           reason=$(sed -n 's/^reason=//p' <<<"$plan")
 
-          if [[ $build == true ]]; then
+          if [[ $build == true && -z $tag ]]; then
+            line="would build $IMAGE, tag unknown ($reason)"
+          elif [[ $build == true ]]; then
             line="would publish $IMAGE:$tag ($reason)"
           else
             line="up to date at $IMAGE:$tag ($reason)"
@@ -124,10 +126,12 @@ jobs:
           echo "plan: $line"
           echo "- **${{ matrix.tool }}**: $line" >>"$GITHUB_STEP_SUMMARY"
 
+      # An unreadable registry plans no tag (a fork PR, #746); the build
+      # still runs under a local-only tag, and the push step refuses it.
       - name: Build ${{ matrix.tool }}
         if: steps.plan.outputs.build == 'true'
         env:
-          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}
+          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag || 'unplanned' }}
           CONTEXT: ${{ matrix.context }}
           MODULES: ${{ matrix.modules }}
           INPUTS_HASH: ${{ steps.plan.outputs.hash }}
@@ -145,8 +149,13 @@ jobs:
       - name: Push ${{ matrix.tool }}
         if: inputs.push && steps.plan.outputs.build == 'true'
         env:
+          TAG: ${{ steps.plan.outputs.tag }}
           REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}
         run: |
+          if [[ -z $TAG ]]; then
+            echo "::error::no tag planned: the registry was unreadable" >&2
+            exit 1
+          fi
           .github/scripts/tool-image-plan absent "$REF"
           docker push "$REF"
 
