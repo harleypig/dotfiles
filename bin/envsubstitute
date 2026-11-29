@@ -25,7 +25,8 @@
 # - BASH_REMATCH[1] captures ${WORD} or %WORD% format, BASH_REMATCH[2]
 #   captures $WORD format
 # - Input with no placeholder is printed unchanged with a warning and exits
-#   0, as envsubst does: nothing to substitute is not a failure
+#   0, as envsubst does: nothing to substitute is not a failure. An empty
+#   template has nothing in it to miss, so it gets no warning
 # - Escaped variables (e.g., \$WORD) and, under NO_WARN, unknown variables
 #   are copied to the output unchanged
 # - Error messages convert $WORD to ${WORD} format for consistency
@@ -149,7 +150,7 @@ _envsubst() {
     rc=$?
 
     ((rc == 1)) && {
-      warn "No $words found in string '$s'."
+      [[ -n $s ]] && warn "No $words found in string '$s'."
       printf '%s' "$s"
       return 0
     }
