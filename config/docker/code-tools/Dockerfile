@@ -71,7 +71,7 @@ RUN mkdir -p /out \
   && mv /tmp/lychee-x86_64-unknown-linux-musl/lychee /out/lychee \
   && chmod a+rx /out/lychee
 
-FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb
+FROM node:25-slim@sha256:81db02c4b671288a03915da9534dbd54f96d0e7c24d80ccc54f5b36b2e684370
 
 # Tool version pins (SYNC target — see header). shellcheck/shfmt/hadolint/ruff/
 # actionlint/zizmor are pinned by their FROM tags above.
