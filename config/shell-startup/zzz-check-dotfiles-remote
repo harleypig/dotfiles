@@ -1,0 +1,31 @@
+# shellcheck shell=bash
+
+# Warn while this checkout's origin still names harleypig/dotfiles, which
+# moved to Harleypig-LLC/dotfiles on 2026-11-29 (dotagents#296 - move dotfiles
+# to Harleypig-LLC). The warning is meant to nag on every shell until origin
+# is repointed; it goes to stderr, so stdout stays clean for scp/rsync and
+# `ssh host cmd`. Retire this module once every machine has been repointed.
+#
+# Cost: one `git config --get`, no network. A missing checkout, a missing git
+# or an origin that is already correct prints nothing.
+
+[[ -e $DOTFILES/.git ]] || return 0
+
+havecmd git || return 0
+
+# Only the GitHub forms: scp-style ssh, ssh://, https://, each with or
+# without .git. Group 1 keeps the scheme and host so the fix uses the same
+# form.
+_dotfiles_old_origin='^(.*github\.com[:/])harleypig/dotfiles(\.git)?$'
+
+_dotfiles_origin=$(git -C "$DOTFILES" config --get remote.origin.url 2> /dev/null)
+
+if [[ $_dotfiles_origin =~ $_dotfiles_old_origin ]]; then
+  _dotfiles_new_origin="${BASH_REMATCH[1]}Harleypig-LLC/dotfiles${BASH_REMATCH[2]}"
+
+  printf 'dotfiles: origin still names harleypig/dotfiles, which moved. '
+  printf 'Fix: git -C %q remote set-url origin %s\n' \
+    "$DOTFILES" "$_dotfiles_new_origin"
+fi >&2
+
+unset _dotfiles_old_origin _dotfiles_origin _dotfiles_new_origin
