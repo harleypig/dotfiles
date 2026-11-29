@@ -133,6 +133,16 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # Keep the bases on stable lines (#737): Perl's odd minors (5.41, 5.43,
+    # ...) are development releases, and Node's odd majors never become LTS.
+    # Docker `versions` take Bundler requirement syntax, which has no
+    # odd-only form, so each odd line is listed; `~> 5.43.0` is
+    # >= 5.43, < 5.44. Add the next odd line here before it ships.
+    ignore:
+      - dependency-name: perl
+        versions: ['~> 5.41.0', '~> 5.43.0', '~> 5.45.0']
+      - dependency-name: node
+        versions: ['~> 23.0', '~> 25.0']
     groups:
       minor-and-patch:
         update-types:
