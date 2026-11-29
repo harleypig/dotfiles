@@ -274,6 +274,9 @@ for specific tools:
 
 - **`zzz-check-dotfiles`**: Verify the dotfile links, after every other
   module has loaded
+- **`zzz-check-dotfiles-remote`**: Warn on stderr while the checkout's
+  `origin` still names `harleypig/dotfiles`, with the command that repoints
+  it at `Harleypig-LLC/dotfiles`
 - **`zzz-check-dotvim`**: Verify the dotvim repo and its links
 
 Modules load in name order. A module whose name ends in `_inactive` is kept
