@@ -290,7 +290,11 @@ known_cmd['playwright']=1
 disabled_cmd['superhuman']=1
 
 #------------------------------------------------------------------------------
-(($#)) || dw_die 2 "Usage: $selfname <${!known_cmd[*]}>"
+if ((!$#)); then
+  # DW_LOG keeps dw_die off stderr, so the terminal is told directly.
+  printf '%s\n' "${DW_TAG}Usage: $selfname <${!known_cmd[*]}>" >&2
+  dw_die 2 "Usage: $selfname <${!known_cmd[*]}>"
+fi
 
 cmd="$1"
 
