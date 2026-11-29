@@ -135,7 +135,11 @@ jobs:
                 echo "updated #$issue"
 
               else
-                gh issue create --title "$TITLE" --body "$body"
+                # The labels the hand-labelled instances (#519, #692) got,
+                # so a filed issue is never left untriaged (#704).
+                gh issue create --title "$TITLE" --body "$body" \
+                  --label configuration --label role:devops \
+                  --label type:change --label maintenance
               fi
               ;;
 
