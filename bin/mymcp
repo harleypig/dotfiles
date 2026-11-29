@@ -300,7 +300,11 @@ if [[ -v "disabled_cmd[$cmd]" ]]; then
   dw_die 2 "$cmd is disabled (#731 - unused MCP servers)"
 fi
 
-[[ -v "known_cmd[$cmd]" ]] || dw_die 2 "Unknown option: $1"
+if [[ ! -v "known_cmd[$cmd]" ]]; then
+  # As for a disabled server: DW_LOG keeps dw_die off stderr.
+  printf '%s\n' "${DW_TAG}Unknown option: $cmd" >&2
+  dw_die 2 "Unknown option: $cmd"
+fi
 shift
 
 # Update the log file with the actual command name.

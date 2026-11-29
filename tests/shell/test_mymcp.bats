@@ -40,6 +40,14 @@ teardown() {
   assert_output --partial "Unknown option: bogus"
 }
 
+# Regression (#737 - an unknown command was silent on stderr): a client that
+# mistypes a server name is told so, as for a disabled server.
+@test "an unknown command says so on stderr" {
+  run --separate-stderr env DOTFILES="$FAKE" "$ROOT/bin/mymcp" bogus
+  assert_failure 2
+  assert_equal "$stderr" "[mymcp] Unknown option: bogus"
+}
+
 @test "context7 dispatches to npx with the latest package" {
   local keydir="$BATS_TEST_TMPDIR/projects/private_dotfiles/api-key"
   mkdir -p "$keydir"
