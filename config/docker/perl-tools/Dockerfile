@@ -40,7 +40,12 @@ FROM perl:5.40-slim@sha256:6de6c5ca04dd4a5abcc444eca75a7ad2ecfdf751b0fbb0e15282d
 COPY --from=build /usr/local/lib/perl5 /usr/local/lib/perl5
 COPY --from=build /usr/local/bin /usr/local/bin
 
-# Run as non-root (docker.md). The repo is mounted at /mnt by the wrapper.
-RUN useradd --create-home --shell /bin/bash tool
+# perl:5.40-slim keeps make, libssl-dev and zlib1g-dev (and with them
+# libc6-dev and linux-libc-dev) so cpanm can build XS modules at run time.
+# Nothing builds here, so they are purged (#746). Run as non-root
+# (docker.md); the repo is mounted at /mnt by the wrapper.
+RUN apt-get purge -y --auto-remove make libssl-dev zlib1g-dev \
+  && rm -rf /var/lib/apt/lists/* \
+  && useradd --create-home --shell /bin/bash tool
 USER tool
 WORKDIR /mnt
