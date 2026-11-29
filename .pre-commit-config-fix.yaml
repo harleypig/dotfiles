@@ -42,7 +42,7 @@ repos:
       - id: shfmt
         name: shfmt
         language: docker_image
-        entry: ghcr.io/harleypig/code-tools:0.6.1@sha256:ad9d3490997b44f8250a85b7d9f89f21a866abe46783746359ca5cc3ee752bcc shfmt
+        entry: ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f shfmt
         args: [-w, -i, '2', -s, -bn, -ci, -sr]
         types: [shell]
         exclude: '\.bats$'
@@ -52,7 +52,7 @@ repos:
       - id: shfmt-sourced
         name: shfmt (sourced shell)
         language: docker_image
-        entry: ghcr.io/harleypig/code-tools:0.6.1@sha256:ad9d3490997b44f8250a85b7d9f89f21a866abe46783746359ca5cc3ee752bcc shfmt
+        entry: ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f shfmt
         args: [-w, -i, '2', -s, -bn, -ci, -sr]
         types: [text]
         files: '^(shell-startup|config/shell-startup/[^./]+|lib/[^./]+)$'
@@ -70,7 +70,7 @@ repos:
       - id: markdownlint-fix
         name: markdownlint --fix
         language: docker_image
-        entry: ghcr.io/harleypig/code-tools:0.6.1@sha256:ad9d3490997b44f8250a85b7d9f89f21a866abe46783746359ca5cc3ee752bcc markdownlint
+        entry: ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f markdownlint
         args: [--fix]
         types: [markdown]
         # ci-describe generates it and refuses a hand-edited block.
@@ -120,14 +120,14 @@ repos:
       - id: perltidy
         name: perltidy -b (format in place)
         language: docker_image
-        entry: ghcr.io/harleypig/perl-tools:1.0.1@sha256:2c2833beafb781412f25d7f355c522faa0511573e400212cdb538ab25270d61b perltidy -b -bext=/ -se
+        entry: ghcr.io/harleypig/perl-tools:1.0.2@sha256:7a814ec66b5edb6203589c96a08a2925f30cbdaf47e42ec1c7b00ec902f3d827 perltidy -b -bext=/ -se
         files: ^bin/
         types: [perl]
 
       - id: perltidy-tests
         name: perltidy -b (format in place, tests/perl)
         language: docker_image
-        entry: ghcr.io/harleypig/perl-tools:1.0.1@sha256:2c2833beafb781412f25d7f355c522faa0511573e400212cdb538ab25270d61b perltidy -b -bext=/ -se
+        entry: ghcr.io/harleypig/perl-tools:1.0.2@sha256:7a814ec66b5edb6203589c96a08a2925f30cbdaf47e42ec1c7b00ec902f3d827 perltidy -b -bext=/ -se
         files: ^tests/perl/.*\.(t|pm)$
 
   - repo: https://github.com/rbubley/mirrors-prettier
