@@ -1,16 +1,16 @@
 ---
 name: tool-images
 
-# Triggers for the QA tool-image build (#482). The matrix, the tag-exists /
-# immutability check (#472, #474) and the build + push steps live in the
-# reusable publish-tool-images.yml; this file only decides, per event, which
-# grant the run gets.
+# Triggers for the QA tool-image build (#482). The matrix, the tag planning
+# and immutability check (#472, #737) and the build + push steps live in the
+# reusable publish-tool-images.yml and its .github/scripts/tool-image-plan;
+# this file only decides, per event, which grant the run gets.
 #
 # A job's permissions cannot vary by event, so the grant is split across two
 # jobs whose `if:` conditions are mutually exclusive:
 #   - verify:  PRs, and a dispatch from any branch other than master.
-#              packages: read (the tag-exists check reads the private
-#              packages), push: false — build only.
+#              packages: read (the plan reads the packages' tags and
+#              labels), push: false — build and report the planned tag.
 #   - publish: a push to master, or a dispatch on master.
 #              packages: write, push: true.
 # A PR run therefore never holds packages: write, and an unmerged branch
@@ -20,6 +20,7 @@ on:
   push:
     branches: [master]
     paths:
+      - .github/scripts/tool-image-plan
       - config/docker/perl-tools/**
       - config/docker/code-tools/**
       - config/docker/python-tools/**
@@ -27,6 +28,7 @@ on:
       - .github/workflows/tool-images.yml
   pull_request:
     paths:
+      - .github/scripts/tool-image-plan
       - config/docker/perl-tools/**
       - config/docker/code-tools/**
       - config/docker/python-tools/**
@@ -50,8 +52,22 @@ jobs:
     with:
       push: false
 
+  # ICEBOX: 2026-11-29 — a bot that opens the re-pin PR after a publish.
+  # Keywords: auto re-pin, automatic repin pull request, bump docker_wrapper
+  # digest, update pre-commit image pin, tool-image digest PR, renovate-style
+  # pin update, publish follow-up PR, create PR from workflow.
+  # Declined for now (#737): a PR opened with GITHUB_TOKEN starts no CI, and
+  # this repo's Actions settings forbid Actions creating PRs (#709), so it
+  # needs a GitHub App or PAT secret. Until then the publish job summary
+  # carries each new tag@digest to copy by hand.
+  #
+  # Queued, never cancelled: two publishes planned from the same registry
+  # state would pick the same next tag, and the second push would move it.
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    concurrency:
+      group: tool-images-publish
+      cancel-in-progress: false
     permissions:
       contents: read
       packages: write

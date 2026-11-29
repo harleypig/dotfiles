@@ -10,30 +10,38 @@ name: publish-tool-images
 # tool on the command line. code-tools is
 # the combined cross-language QA-tool image (config/docker/code-tools) decided
 # in ADR-0005 — its own multi-stage Dockerfile, no MODULES; tool versions are
-# baked as ARG/FROM pins there, and its image tag is bumped when any of them
-# changes. python-tools (config/docker/python-tools) holds the tools that
-# need a Python runtime — yamllint and ansible-lint — which ADR-0005 keeps out
-# of code-tools (#370); its tag is bumped when any of its ARG pins changes.
+# baked as ARG/FROM pins there. python-tools (config/docker/python-tools)
+# holds the tools that need a Python runtime — yamllint and ansible-lint —
+# which ADR-0005 keeps out of code-tools (#370).
 #
 # This is a REUSABLE workflow: tool-images.yml owns the triggers and calls it
 # twice, from two event-gated jobs (#482). `verify` (PRs, and any run off
 # master) holds `packages: read` and calls it with `push: false`, so it only
-# BUILDS (verify the Dockerfile). `publish` (a push or dispatch on master)
-# holds `packages: write` and calls it with `push: true`. A called workflow
-# gets no more than its calling job's grant, so a PR run never holds
-# `packages: write` at all — the grant, not a step condition, is what stops
-# unmerged changes publishing. The docker_wrapper image[] pins + the
-# pre-commit hooks consume these images (see bin/docker_wrapper and
-# .pre-commit-config*.yaml); bump a version here and re-pin there.
+# BUILDS (verify the Dockerfile) and reports the tag it would publish.
+# `publish` (a push or dispatch on master) holds `packages: write` and calls
+# it with `push: true`. A called workflow gets no more than its calling job's
+# grant, so a PR run never holds `packages: write` at all — the grant, not a
+# step condition, is what stops unmerged changes publishing. The
+# docker_wrapper image[] pins + the pre-commit hooks consume these images (see
+# bin/docker_wrapper and .pre-commit-config*.yaml); re-pin there from the
+# tag@digest the publish run writes to its job summary.
+#
+# The tag is chosen at publish, not written here (#737). Each entry names a
+# `series` (major.minor); .github/scripts/tool-image-plan hashes the build
+# inputs — the context's files, each Dockerfile without its comments and
+# blank lines, and the `modules` value — and compares the hash with the
+# org.harleypig.inputs-sha256 label on the series' highest <series>.<n> tag:
+# equal skips, different or unlabelled builds <series>.<n+1>, and an empty
+# series builds <series>.0. A comment-only edit therefore publishes nothing,
+# and a `modules:` change is caught like any other. Change `series` by hand
+# to move the major or minor version.
 #
 # Tags are IMMUTABLE (#472). Consumers pin tag@digest, so moving a tag to a
 # rebuild orphans the pinned digest as an untagged ghcr version (one cleanup
 # away from breaking every consumer) and leaves the tag naming something the
-# pin is not. So an entry whose tag already exists on ghcr is neither built
-# nor pushed; a change ships by bumping its tag. A changed build context
-# under an existing tag fails the run rather than being skipped silently —
-# the forgot-to-bump case. A changed `modules:` value is NOT detected (it
-# lives in this file, which every entry shares), so bump the tag with it.
+# pin is not. So the planner only ever names a tag above every existing one,
+# a registry error it cannot read as "absent" fails the run, and the push
+# step re-checks that the tag is still absent immediately before pushing.
 
 on:
   workflow_call:
@@ -51,7 +59,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     strategy:
-      # One entry failing (e.g. a missing tag bump) must not cancel another
+      # One entry failing (e.g. a registry error) must not cancel another
       # entry's legitimate push.
       fail-fast: false
       matrix:
@@ -59,27 +67,25 @@ jobs:
           - tool: perl-tools
             context: config/docker/perl-tools
             modules: 'Perl::Tidy@20250912 Perl::Critic@1.156'
-            tag: '1.0.1'
+            series: '1.0'
           - tool: code-tools
             context: config/docker/code-tools
             modules: ''
-            tag: 0.6.1
+            series: '0.6'
           - tool: python-tools
             context: config/docker/python-tools
             modules: ''
-            tag: '1.0.1'
+            series: '1.0'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The changed-context check diffs against the PR base or the
-          # pre-push commit, which a shallow clone does not have.
-          fetch-depth: 0
           persist-credentials: false
 
-      # Logged in on every event: the tag-exists check reads ghcr, and only
-      # the push step is gated to non-PR events. A PR whose token cannot log
-      # in (a fork) carries on: the check then reads anonymously.
+      # Logged in on every event: the plan reads the highest tag's label from
+      # ghcr, and only the push step is gated to non-PR events. A PR whose
+      # token cannot log in (a fork) carries on: the label is then read
+      # anonymously.
       - name: Log in to ghcr
         continue-on-error: ${{ github.event_name == 'pull_request' }}
         env:
@@ -88,76 +94,69 @@ jobs:
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
-      - name: Decide ${{ matrix.tool }}
-        id: decide
+      # The planner fails rather than read a registry error as "no tags",
+      # which would name a tag that may already exist. Its credential goes to
+      # the registry on curl's stdin, never on a command line.
+      - name: Plan ${{ matrix.tool }}
+        id: plan
         env:
-          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ matrix.tag }}
+          IMAGE: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}
+          SERIES: ${{ matrix.series }}
           CONTEXT: ${{ matrix.context }}
-          EVENT: ${{ github.event_name }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
+          MODULES: ${{ matrix.modules }}
+          REGISTRY_USER: ${{ github.actor }}
+          REGISTRY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          # Only "not found" or an auth denial means absent (a token that
-          # cannot read a package cannot push to it either). Any other
-          # failure stops the run: reading a network error as absent would
-          # rebuild and move an existing tag, the defect this step prevents.
-          if out=$(docker buildx imagetools inspect "$REF" 2>&1); then
-            exists=1
+          plan=$(.github/scripts/tool-image-plan plan \
+            "$IMAGE" "$SERIES" "$CONTEXT" "$MODULES")
+          printf '%s\n' "$plan" >>"$GITHUB_OUTPUT"
 
-          elif grep -qiE 'not found|denied|403 forbidden' <<<"$out"; then
-            exists=0
+          tag=$(sed -n 's/^tag=//p' <<<"$plan")
+          build=$(sed -n 's/^build=//p' <<<"$plan")
+          reason=$(sed -n 's/^reason=//p' <<<"$plan")
 
+          if [[ $build == true ]]; then
+            line="would publish $IMAGE:$tag ($reason)"
           else
-            echo "::error::cannot tell whether $REF exists: $out"
-            exit 1
+            line="up to date at $IMAGE:$tag ($reason)"
           fi
 
-          case $EVENT in
-            pull_request) base=$PR_BASE ;;
-            push) base=$PUSH_BEFORE ;;
-            *) base='' ;;
-          esac
-
-          # An all-zero "before" is a branch's first push: nothing to diff.
-          changed=0
-          if [[ -n $base && $base != *[!0]* ]]; then
-            base=''
-          fi
-
-          if [[ -n $base ]] && ! git diff --quiet "$base" HEAD -- "$CONTEXT"; then
-            changed=1
-          fi
-
-          if ((exists && changed)); then
-            echo "::error::$CONTEXT changed but $REF already exists; bump the tag"
-            exit 1
-
-          elif ((exists)); then
-            echo "skip: $REF already exists (tags are immutable)"
-            echo build=false >>"$GITHUB_OUTPUT"
-
-          else
-            echo "build: $REF does not exist yet"
-            echo build=true >>"$GITHUB_OUTPUT"
-          fi
+          echo "plan: $line"
+          echo "- **${{ matrix.tool }}**: $line" >>"$GITHUB_STEP_SUMMARY"
 
       - name: Build ${{ matrix.tool }}
-        if: steps.decide.outputs.build == 'true'
+        if: steps.plan.outputs.build == 'true'
+        env:
+          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}
+          CONTEXT: ${{ matrix.context }}
+          MODULES: ${{ matrix.modules }}
+          INPUTS_HASH: ${{ steps.plan.outputs.hash }}
         run: |
-          image="ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}"
-          args=()
-          if [ -n "${{ matrix.modules }}" ]; then
-            args+=(--build-arg "MODULES=${{ matrix.modules }}")
+          args=(--label "org.harleypig.inputs-sha256=$INPUTS_HASH")
+          if [[ -n $MODULES ]]; then
+            args+=(--build-arg "MODULES=$MODULES")
           fi
-          docker build "${args[@]}" \
-            -t "$image:${{ matrix.tag }}" "${{ matrix.context }}"
+          docker build "${args[@]}" -t "$REF" "$CONTEXT"
 
       # Push only when the caller asked to; the verify caller also lacks
       # packages:write, so a push from there would be refused regardless.
+      # `absent` is the last guard against moving a tag: a run that raced
+      # this one, or a hand push, may have taken the tag since the plan.
       - name: Push ${{ matrix.tool }}
-        if: inputs.push && steps.decide.outputs.build == 'true'
+        if: inputs.push && steps.plan.outputs.build == 'true'
+        env:
+          REF: ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ steps.plan.outputs.tag }}
         run: |
-          image="ghcr.io/${{ github.repository_owner }}/${{ matrix.tool }}:${{ matrix.tag }}"
-          docker push "$image"
-          docker image inspect "$image" \
-            --format 'digest: {{index .RepoDigests 0}}'
+          .github/scripts/tool-image-plan absent "$REF"
+          docker push "$REF"
+
+          repo_digest=$(docker image inspect "$REF" \
+            --format '{{index .RepoDigests 0}}')
+          pin="$REF@${repo_digest#*@}"
+
+          echo "published: $pin"
+          {
+            echo "- **${{ matrix.tool }}** published; re-pin consumers to:"
+            echo
+            echo "  \`$pin\`"
+          } >>"$GITHUB_STEP_SUMMARY"

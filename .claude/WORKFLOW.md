@@ -1,6 +1,6 @@
 # Repository Workflow
 
-**Version:** v1.23.0
+**Version:** v1.23.1
 
 ## Purpose
 
@@ -524,11 +524,13 @@ one-time `docker login ghcr.io -u <you>` with a `read:packages` token is
 required for those hooks to run locally; CI logs in with the workflow token.
 The image is `config/docker/perl-tools/Dockerfile` built with both modules in
 its `MODULES` build-arg, and has no entrypoint — each caller names the tool.
-Bumping a pinned module version is a SYNC — the `perl-tools` entry in the
-publish-workflow matrix (module version and image tag), both
-`bin/docker_wrapper` `image[perltidy]` and `image[perlcritic]`, and the
-tag+digest in the pre-commit config(s) — re-pin the digest after it publishes
-(perlcritic has a check hook only; perltidy has both check and fix).
+Bumping a pinned module version is a SYNC — the module version in the
+`perl-tools` entry of the publish-workflow matrix, then, once it publishes,
+both `bin/docker_wrapper` `image[perltidy]` and `image[perlcritic]` and the
+tag+digest in the pre-commit config(s) (perlcritic has a check hook only;
+perltidy has both check and fix). The image tag is not edited by hand: the
+publish run picks the next patch tag in the entry's `series` and writes the
+new tag@digest to its job summary, which is what you re-pin to (#737).
 
 ## Agent-Specific Overrides
 

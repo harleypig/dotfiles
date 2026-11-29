@@ -1,6 +1,6 @@
 # Quality Assurance
 
-**Version:** v1.10.2
+**Version:** v1.10.3
 
 ## Purpose
 
@@ -86,9 +86,9 @@ undecided: triage it, then add it.
   `pip` / `npm` installs) are pinned by version, not digest or hash. Each
   image is published under an **immutable** tag that consumers pin by
   tag@digest, so the published image is the reproducible unit. Any change
-  to a build context fails `tool-images` until the tag is bumped, so
+  to a build input publishes the next patch tag on its own (#737), so
   digest-pinning the bases would turn every upstream base refresh into a
-  tag bump plus a re-pin SYNC (`WORKFLOW.md` *Perl QA toolchain*) without
+  new tag plus a re-pin SYNC (`WORKFLOW.md` *Perl QA toolchain*) without
   changing what a consumer runs. Hash-pinning the pip / npm installs would
   need a lockfile inside each image for the same result.
 - **`vmgr` installers** (`lib/version-managers/*`) pin each tool by version

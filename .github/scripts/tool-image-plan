@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+
+# tool-image-plan - decide which tag the tool-images workflow publishes.
+#
+#   tool-image-plan hash  <context> <modules>
+#   tool-image-plan plan  <image> <series> <context> <modules>
+#   tool-image-plan absent <image:tag>
+#
+# hash prints the sha256 of an image's build inputs: every file in <context>
+# (its executable bit and its bytes), with each Dockerfile read without its
+# full-line comments and blank lines, plus the <modules> build-arg. An edit
+# that cannot change the image therefore cannot change the hash.
+#
+# plan finds the highest <series>.<n> tag of <image> on the registry and
+# prints hash=, tag=, build= and reason= lines for $GITHUB_OUTPUT:
+#
+#   no tag in the series          -> build <series>.0
+#   its label equals the hash     -> build=false, tag is that tag
+#   label differs or is missing   -> build <series>.<n+1>
+#
+# The label is org.harleypig.inputs-sha256, which the workflow sets at build.
+# Tags are immutable (#472): plan only ever names a tag above every existing
+# one, and absent is the last check before a push - it succeeds only when the
+# registry says the tag is not found.
+#
+# The tag list is read with the registry's token flow. REGISTRY_USER and
+# REGISTRY_PASSWORD, when both are set, are sent on curl's stdin so they
+# never appear in a process argument; otherwise the read is anonymous.
+
+set -euo pipefail
+
+###############################################################################
+# Setup and settings
+
+selfname="${0##*/}"
+
+label=org.harleypig.inputs-sha256
+
+###############################################################################
+# Utility functions
+
+#------------------------------------------------------------------------------
+die() {
+  printf '%s: %s\n' "$selfname" "$*" >&2
+  exit 1
+}
+
+#------------------------------------------------------------------------------
+# A Dockerfile without the lines the builder discards. Parser directives
+# (syntax, escape, check) are kept: they are only directives in the leading
+# block, before any other line, so only that block is searched for them.
+normalise_dockerfile() {
+  awk '
+    !body && tolower($0) ~ /^#[ \t]*(syntax|escape|check)[ \t]*=/ { print; next }
+    { body = 1 }
+    /^[ \t]*$/ { next }
+    /^[ \t]*#/ { next }
+    { print }
+  ' "$1"
+}
+
+#------------------------------------------------------------------------------
+hash_inputs() {
+  local ctx=$1 modules=$2 f rel mode sum
+
+  [[ -d $ctx ]] || die "not a directory: $ctx"
+
+  {
+    printf 'modules %s\n' "$modules"
+
+    while IFS= read -r -d '' f; do
+      rel=${f#"$ctx"/}
+
+      mode=-
+      [[ -x $f ]] && mode=x
+
+      if [[ ${rel##*/} == Dockerfile ]]; then
+        sum=$(normalise_dockerfile "$f" | sha256sum)
+
+      else
+        sum=$(sha256sum < "$f")
+      fi
+
+      printf '%s %s %s\n' "$mode" "${sum%% *}" "$rel"
+    done < <(find "$ctx" -type f -print0 | LC_ALL=C sort -z)
+  } | sha256sum | cut -d' ' -f1
+}
+
+#------------------------------------------------------------------------------
+# GET <url> with an optional curl config on stdin; print the body, then the
+# HTTP status as the last line (000 when no response arrived).
+http_get() {
+  local url=$1 config=$2 out
+
+  out=$(curl -sS --max-time 30 -w '\n%{http_code}' -K - "$url" \
+    <<< "$config" 2> /dev/null) || true
+
+  [[ $out == *$'\n'* ]] || out=$'\n000'
+  printf '%s\n' "$out"
+}
+
+#------------------------------------------------------------------------------
+# Print every tag of <image> (registry/name), one per line. A denial or an
+# unknown repository prints nothing: a credential that cannot read a package
+# cannot push to it either. Any other failure stops the run, because reading
+# an outage as "no tags" would pick a tag that may already exist.
+list_tags() {
+  local image=$1 host=${1%%/*} name=${1#*/} auth='' out code body tok
+
+  if [[ -n ${REGISTRY_USER-} && -n ${REGISTRY_PASSWORD-} ]]; then
+    auth="user = \"$REGISTRY_USER:$REGISTRY_PASSWORD\""
+  fi
+
+  out=$(http_get \
+    "https://$host/token?service=$host&scope=repository:$name:pull" "$auth")
+  code=${out##*$'\n'}
+  body=${out%$'\n'*}
+
+  case $code in
+    200) ;;
+    401 | 403) return 0 ;;
+    *) die "cannot list tags of $image: token request returned $code" ;;
+  esac
+
+  tok=$(jq -r '.token // .access_token // empty' <<< "$body") \
+    || die "cannot list tags of $image: unreadable token response"
+  [[ -n $tok ]] || die "cannot list tags of $image: no token in response"
+
+  # n=1000 covers any series this repo will grow; ghcr pages past that.
+  out=$(http_get "https://$host/v2/$name/tags/list?n=1000" \
+    "header = \"Authorization: Bearer $tok\"")
+  code=${out##*$'\n'}
+  body=${out%$'\n'*}
+
+  case $code in
+    200) jq -r '.tags // [] | .[]' <<< "$body" \
+      || die "cannot list tags of $image: unreadable tag list" ;;
+    401 | 403 | 404) return 0 ;;
+    *) die "cannot list tags of $image: tag list returned $code" ;;
+  esac
+}
+
+#------------------------------------------------------------------------------
+# The inputs label of <image:tag>, or nothing when it carries none.
+read_label() {
+  local ref=$1 json
+
+  json=$(docker buildx imagetools inspect "$ref" --format '{{json .Image}}' \
+    2>&1) || die "cannot read $ref: $json"
+
+  jq -r --arg k "$label" '(.config.Labels // {})[$k] // empty' <<< "$json" \
+    || die "cannot read the labels of $ref"
+}
+
+###############################################################################
+# Main functions
+
+#------------------------------------------------------------------------------
+cmd_hash() {
+  (($# == 2)) || die "usage: $selfname hash <context> <modules>"
+  hash_inputs "$1" "$2"
+}
+
+#------------------------------------------------------------------------------
+cmd_plan() {
+  (($# == 4)) || die "usage: $selfname plan <image> <series> <context> <modules>"
+
+  local image=$1 series=$2 ctx=$3 modules=$4 hash tags t n high=-1 current
+
+  [[ $series =~ ^[0-9]+(\.[0-9]+)*$ ]] \
+    || die "series must be dotted numbers, not '$series'"
+
+  hash=$(hash_inputs "$ctx" "$modules")
+  tags=$(list_tags "$image")
+
+  while IFS= read -r t; do
+    [[ $t == "$series".* ]] || continue
+    n=${t#"$series".}
+    [[ $n =~ ^(0|[1-9][0-9]*)$ ]] || continue
+    ((n > high)) && high=$n
+  done <<< "$tags"
+
+  if ((high < 0)); then
+    printf 'hash=%s\ntag=%s.0\nbuild=true\nreason=%s\n' "$hash" "$series" \
+      "no $series.* tag exists yet"
+    return 0
+  fi
+
+  current=$(read_label "$image:$series.$high")
+  printf 'hash=%s\n' "$hash"
+
+  if [[ $current == "$hash" ]]; then
+    printf 'tag=%s.%s\nbuild=false\nreason=%s\n' "$series" "$high" \
+      "$series.$high already holds these inputs"
+
+  else
+    printf 'tag=%s.%s\nbuild=true\nreason=%s\n' "$series" "$((high + 1))" \
+      "$series.$high holds ${current:-unlabelled} inputs"
+  fi
+}
+
+#------------------------------------------------------------------------------
+cmd_absent() {
+  (($# == 1)) || die "usage: $selfname absent <image:tag>"
+
+  local out
+
+  if out=$(docker buildx imagetools inspect "$1" 2>&1); then
+    die "$1 already exists; tags are immutable"
+
+  elif [[ $out == *': not found'* ]]; then
+    return 0
+  fi
+
+  die "cannot tell whether $1 exists: $out"
+}
+
+###############################################################################
+# Dispatch
+
+case ${1-} in
+  hash | plan | absent)
+    cmd=$1
+    shift
+    "cmd_$cmd" "$@"
+    ;;
+
+  *) die "usage: $selfname hash|plan|absent ..." ;;
+esac
