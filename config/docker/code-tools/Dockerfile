@@ -45,9 +45,9 @@ FROM ghcr.io/zizmorcore/zizmor:1.30.1@sha256:a2eb396d886c053073405c7a980f2139ba2
 # download is checksum-verified (ADD --checksum): bump a version together
 # with its sha256.
 FROM busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec AS vale
-ARG VALE_VERSION=3.23.0
+ARG VALE_VERSION=3.29.0
 ARG PROSELINT_VERSION=0.3.4
-ADD --checksum=sha256:cc35445a45186b8f0b01e11c01359694cf941e72cf6ab0fc44774f0e54c9d5fc \
+ADD --checksum=sha256:00356ae1bacd1160aa415664f3ed0d34ce9ef5319c61d31123a97366ea1a2f64 \
   https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/vale_${VALE_VERSION}_Linux_64-bit.tar.gz \
   /tmp/vale.tar.gz
 ADD --checksum=sha256:48b1fb481ba44f6505d44346b283f6cdc74efd234f913bbdb09bf34420fab81c \
@@ -76,7 +76,10 @@ FROM node:22-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df93
 # Tool version pins (SYNC target — see header). shellcheck/shfmt/hadolint/ruff/
 # actionlint/zizmor are pinned by their FROM tags above.
 ARG PRETTIER_VERSION=3.9.6
-ARG MARKDOWNLINT_VERSION=0.48.0
+ARG MARKDOWNLINT_VERSION=0.50.1
+# The npm that node:22-slim bundles has fixable CVEs in its own dependencies
+# (#746), so it is replaced by a pinned release.
+ARG NPM_VERSION=11.21.3
 
 COPY --from=shellcheck /bin/shellcheck /usr/local/bin/shellcheck
 COPY --from=shfmt /bin/shfmt /usr/local/bin/shfmt
@@ -92,12 +95,13 @@ COPY --from=lychee /out/lychee /usr/local/bin/lychee
 # stage already carries the Mozilla bundle, at the path rustls probes.
 COPY --from=hadolint /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 
-# One layer: the two Node tools, cache cleanup, and the non-root user
+# One layer: npm, the two Node tools, cache cleanup, and the non-root user
 # (docker.md). npm's global prefix is /usr/local, so the tool bins land on
 # PATH. DL3016 is ignored because the npm versions ARE pinned via ARG
 # interpolation, which hadolint can't see as a literal pin.
 # hadolint ignore=DL3016
-RUN npm install -g "prettier@${PRETTIER_VERSION}" "markdownlint-cli@${MARKDOWNLINT_VERSION}" \
+RUN npm install -g "npm@${NPM_VERSION}" \
+  && npm install -g "prettier@${PRETTIER_VERSION}" "markdownlint-cli@${MARKDOWNLINT_VERSION}" \
   && npm cache clean --force \
   && useradd --create-home --shell /bin/bash tool
 
