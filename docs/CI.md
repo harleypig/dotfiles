@@ -48,10 +48,10 @@ This section is generated from the workflow files in `.github/workflows/`. Do no
   - the "tests / pester" check runs
   - the "tests / pre-commit" check runs
   - the "tests / json-schema" check runs
-- When commits that change files matching `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` or `.github/workflows/tool-images.yml` are pushed to `master` →
+- When commits that change files matching `.github/scripts/tool-image-plan`, `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` or `.github/workflows/tool-images.yml` are pushed to `master` →
   - the "tool-images / verify" check runs (only when its condition holds)
   - the "tool-images / publish" check runs (only when its condition holds)
-- When a pull request is opened, updated with new commits or reopened, and it changes files matching `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` or `.github/workflows/tool-images.yml` →
+- When a pull request is opened, updated with new commits or reopened, and it changes files matching `.github/scripts/tool-image-plan`, `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` or `.github/workflows/tool-images.yml` →
   - the "tool-images / verify" check runs (only when its condition holds)
   - the "tool-images / publish" check runs (only when its condition holds)
 - When someone starts the `tool-images` workflow by hand →
@@ -100,9 +100,9 @@ Runs on:
 
 - What it does: publish
 - Matrix:
-  - include: `tool=perl-tools, context=config/docker/perl-tools, modules=Perl::Tidy@20250912 Perl::Critic@1.156, tag=1.0.1`
-  - include: `tool=code-tools, context=config/docker/code-tools, modules=, tag=0.6.1`
-  - include: `tool=python-tools, context=config/docker/python-tools, modules=, tag=1.0.1`
+  - include: `tool=perl-tools, context=config/docker/perl-tools, modules=Perl::Tidy@20250912 Perl::Critic@1.156, series=1.0`
+  - include: `tool=code-tools, context=config/docker/code-tools, modules=, series=0.6`
+  - include: `tool=python-tools, context=config/docker/python-tools, modules=, series=1.0`
 
 ### scorecard (`scorecard.yml`)
 
@@ -175,9 +175,9 @@ Runs on:
 
 - `push`
   - Branches: `master`
-  - Paths: `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` and `.github/workflows/tool-images.yml`
+  - Paths: `.github/scripts/tool-image-plan`, `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` and `.github/workflows/tool-images.yml`
 - `pull_request`
-  - Paths: `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` and `.github/workflows/tool-images.yml`
+  - Paths: `.github/scripts/tool-image-plan`, `config/docker/perl-tools/**`, `config/docker/code-tools/**`, `config/docker/python-tools/**`, `.github/workflows/publish-tool-images.yml` and `.github/workflows/tool-images.yml`
 - `workflow_dispatch` — started by hand
 
 #### verify (`verify`)
@@ -212,4 +212,4 @@ Runs on:
 - What it does: check
 - Runs only when: `github.event_name != 'pull_request'`
 
-<!-- END GENERATED CI DESCRIPTION sha256:007da7efb76bc41c -->
+<!-- END GENERATED CI DESCRIPTION sha256:dcae81b38f75211a -->
