@@ -22,7 +22,7 @@
 # Built + pushed to ghcr.io/harleypig/<tool> by
 # .github/workflows/publish-tool-images.yml (private packages).
 
-FROM perl:5.40 AS build
+FROM perl:5.40@sha256:ea7860c23ff1ac6cc4bdae5a9d14ac9fe8bfb508b350d98f0bc7eef7d01f6344 AS build
 
 # Space-separated cpanm module spec(s), e.g. "Perl::Tidy@20250912". Required -
 # the build fails loudly if unset so an image is never published toolless.
@@ -33,7 +33,7 @@ ARG MODULES
 RUN test -n "$MODULES" \
   && cpanm --notest --no-man-pages $MODULES
 
-FROM perl:5.40-slim
+FROM perl:5.40-slim@sha256:6de6c5ca04dd4a5abcc444eca75a7ad2ecfdf751b0fbb0e15282db85f41cfddc
 
 # The site modules and their scripts (perltidy, perlcritic, ...) from the build
 # stage. Same perl version + arch, so compiled XS loads in the slim runtime.
