@@ -7,6 +7,8 @@
 # shellcheck disable=SC2016  # tests deliberately pass/expect literal $WORD text
 load ../helpers/common
 
+bats_require_minimum_version 1.5.0
+
 setup() {
   load_bats_libs
   cd "$(dotfiles_root)" || return 1
@@ -92,4 +94,27 @@ setup() {
   NO_WARN=1 FOO=1 run bin/envsubstitute '$NOPE $FOO \$FOO'
   assert_success
   assert_output '$NOPE 1 \$FOO'
+}
+
+# Regression (#705 - no-placeholder input): the warning printed a literal
+# '%s' instead of the input, and the run exited 1 though it printed the
+# input unchanged, as envsubst does with nothing to substitute.
+
+@test "envsubstitute passes input with no placeholder through and succeeds" {
+  run --separate-stderr bin/envsubstitute 'plain text'
+  assert_success
+  assert_output 'plain text'
+}
+
+@test "envsubstitute names the input in the no-placeholder warning" {
+  run --separate-stderr bin/envsubstitute 'plain text'
+  # shellcheck disable=SC2154  # $stderr is set by run --separate-stderr
+  [[ $stderr == *"found in string 'plain text'."* ]]
+}
+
+@test "envsubstitute with NO_WARN passes no-placeholder input silently" {
+  NO_WARN=1 run --separate-stderr bin/envsubstitute 'plain text'
+  assert_success
+  assert_output 'plain text'
+  [[ -z $stderr ]]
 }
