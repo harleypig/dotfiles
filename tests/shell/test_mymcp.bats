@@ -32,6 +32,14 @@ teardown() {
   assert_output --partial "[mymcp] Usage:"
 }
 
+# Regression (#746 - no argument was silent on stderr): the usage line goes
+# to the terminal as well as the log, as for an unknown command.
+@test "no arguments prints usage on stderr" {
+  run --separate-stderr env DOTFILES="$FAKE" "$ROOT/bin/mymcp"
+  assert_failure 2
+  assert_regex "$stderr" '^\[mymcp\] Usage: mymcp <.+>$'
+}
+
 @test "an unknown command exits 2 and logs it" {
   run env DOTFILES="$FAKE" "$ROOT/bin/mymcp" bogus
   assert_failure 2

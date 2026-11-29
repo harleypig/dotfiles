@@ -137,3 +137,14 @@ setup() {
   assert_success
   assert_output ''
 }
+
+# Regression (#746 - an empty template drew the no-placeholder warning): ''
+# is asked for deliberately, so there is nothing to warn about.
+
+@test "envsubstitute is quiet for an empty template" {
+  run --separate-stderr bin/envsubstitute ''
+  assert_success
+  assert_output ''
+  # shellcheck disable=SC2154  # $stderr is set by run --separate-stderr
+  [[ -z $stderr ]]
+}
