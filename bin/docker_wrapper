@@ -594,6 +594,15 @@ trivy() {
   local cache="${XDG_CACHE_HOME:-$HOME/.cache}/trivy"
   mkdir -p "$cache"
 
+  # trivy runs as the invoking user, so anything in the cache another user
+  # owns (a root-run trivy sharing this cache leaves db/ root-owned, #737)
+  # would fail mid-download with a bare "permission denied".
+  local stuck
+  stuck=$(find "$cache" ! -writable -print -quit 2> /dev/null)
+
+  [[ -z $stuck ]] \
+    || dw_die 1 "trivy cache not writable: ${stuck}; fix with: sudo chown -R $(id -u):$(id -g) ${cache}"
+
   args+=(--env "TRIVY_CACHE_DIR=/cache")
   dw_mount args "$cache" /cache
   dw_docker_socket args
