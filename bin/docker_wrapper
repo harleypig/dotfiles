@@ -125,7 +125,7 @@ shellcheck() {
 # installs a pinned binary, so keep SC_VER in tests.yml in step with that FROM
 # tag (test_docker_wrapper.bats guards it). Re-pin the digest when code-tools
 # republishes.
-image[shellcheck]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[shellcheck]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 shfmt() {
@@ -147,7 +147,7 @@ shfmt() {
 # pinned binary, so keep SHFMT_VER in tests.yml in step with that FROM tag
 # (test_docker_wrapper.bats guards it). Re-pin the digest when code-tools
 # republishes.
-image[shfmt]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[shfmt]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 yamllint() {
@@ -174,7 +174,7 @@ yamllint() {
 # image — keep all three on one tag+digest (test_docker_wrapper.bats guards
 # it). The yamllint VERSION lives in the python-tools Dockerfile ARG; re-pin
 # the digest when python-tools republishes.
-image[yamllint]="ghcr.io/harleypig/python-tools:1.0.2@sha256:e2b6f468083953f33dd2817a23f3ae71f3df2998420fb89a2dd37c29ec571738"
+image[yamllint]="ghcr.io/harleypig/python-tools:1.0.3@sha256:a05f1a9116bb70015891d4a79a380df1c2684a252a100ea988394bb100e36002"
 
 #------------------------------------------------------------------------------
 # IaC tools (terraform / packer / tflint). Subcommand-driven, but the path
@@ -348,7 +348,7 @@ prettier() {
 # publish). prettier's pre-commit gate is a SEPARATE node hook (mirrors-prettier
 # in -fix.yaml), not tied to this wrapper — but keep the prettier version in the
 # code-tools Dockerfile roughly aligned with that hook's.
-image[prettier]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[prettier]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 hadolint() {
@@ -377,7 +377,7 @@ hadolint() {
 # (re-pin the digest when it republishes). It carries hadolint v2.15.1 (built
 # FROM hadolint/hadolint:v2.15.1-alpine). hadolint has no pre-commit hook — the
 # wrapper is its only consumer.
-image[hadolint]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[hadolint]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 markdownlint() {
@@ -446,7 +446,7 @@ markdownlint() {
 # in the pre-commit `markdownlint` hooks (check + fix) — all reference this same
 # image, so they can't drift. Its version lives in the code-tools Dockerfile
 # (`ARG MARKDOWNLINT_VERSION`); re-pin the digest when code-tools republishes.
-image[markdownlint]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[markdownlint]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 vale() {
@@ -467,7 +467,7 @@ vale() {
 # `vale` hook — both reference this same image. Its version and the proselint
 # style's live in the code-tools Dockerfile (`ARG VALE_VERSION`,
 # `ARG PROSELINT_VERSION`); re-pin the digest when code-tools republishes.
-image[vale]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[vale]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 lychee() {
@@ -488,7 +488,7 @@ lychee() {
 # pre-commit `lychee` hook — both reference this same image. Its version lives
 # in the code-tools Dockerfile (`ARG LYCHEE_VERSION`); re-pin the digest when
 # code-tools republishes.
-image[lychee]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[lychee]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 ansible-lint() {
@@ -509,7 +509,7 @@ ansible-lint() {
 # SYNC (#370): the same python-tools image as image[yamllint] above; keep the
 # two on one tag+digest. The ansible-lint VERSION lives in the python-tools
 # Dockerfile ARG.
-image["ansible-lint"]="ghcr.io/harleypig/python-tools:1.0.2@sha256:e2b6f468083953f33dd2817a23f3ae71f3df2998420fb89a2dd37c29ec571738"
+image["ansible-lint"]="ghcr.io/harleypig/python-tools:1.0.3@sha256:a05f1a9116bb70015891d4a79a380df1c2684a252a100ea988394bb100e36002"
 
 #------------------------------------------------------------------------------
 ruff() {
@@ -535,7 +535,7 @@ ruff() {
 # combined image; the Python-runtime linters (yamllint, ansible-lint) live in
 # python-tools (#370).
 # ruff has no pre-commit hook yet.
-image[ruff]="ghcr.io/harleypig/code-tools:0.6.2@sha256:a4d4edfa3a1c3d4e735c22ae9c83b222fa7acc0da965ef27117062082de9554f"
+image[ruff]="ghcr.io/harleypig/code-tools:0.6.3@sha256:d5869c7506fad677701a907649f9cc209df9e1516fc0eebb98cadbfe77dc682d"
 
 #------------------------------------------------------------------------------
 perltidy() {
@@ -560,7 +560,7 @@ perltidy() {
 # .github/workflows/publish-tool-images.yml and let it publish (the image tag
 # is picked automatically, the next patch in the entry's `series`; #737), then
 # re-pin everywhere by hand to the tag@digest in the publish run's summary.
-image[perltidy]="ghcr.io/harleypig/perl-tools:1.0.2@sha256:7a814ec66b5edb6203589c96a08a2925f30cbdaf47e42ec1c7b00ec902f3d827"
+image[perltidy]="ghcr.io/harleypig/perl-tools:1.0.3@sha256:61ae2f8d0db7a74275b6818c5b010e968c1ce7c1428a088587c6ea960a21e7b7"
 
 #------------------------------------------------------------------------------
 perlcritic() {
@@ -579,7 +579,7 @@ perlcritic() {
 }
 # SYNC: the same combined perl-tools image as image[perltidy] above; keep the
 # two identical (see the perltidy note for every other place it is pinned).
-image[perlcritic]="ghcr.io/harleypig/perl-tools:1.0.2@sha256:7a814ec66b5edb6203589c96a08a2925f30cbdaf47e42ec1c7b00ec902f3d827"
+image[perlcritic]="ghcr.io/harleypig/perl-tools:1.0.3@sha256:61ae2f8d0db7a74275b6818c5b010e968c1ce7c1428a088587c6ea960a21e7b7"
 
 #------------------------------------------------------------------------------
 trivy() {
