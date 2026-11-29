@@ -42,7 +42,9 @@ Check if a directory exists and is readable. Returns appropriate exit codes.
 Calculate and display time duration between two timestamps or events.
 
 **envsubstitute**
-Substitute environment variables in template files or strings.
+Substitute environment variables into a template given as arguments, or read
+from stdin when there are none. Supports `$WORD` / `${WORD}`, and `%WORD%`
+with `SUBST_DELIM=%`. It does not open files; redirect one into stdin.
 
 **hr**
 Horizontal rule - prints a separator line across the terminal width.
