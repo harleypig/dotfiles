@@ -185,6 +185,21 @@ repos:
         args: [--offline, --no-progress]
         files: ^\.github/(workflows/.*\.ya?ml|dependabot\.ya?ml)$
 
+  # docs/CI.md freshness (#746): a workflow edit must regenerate it. The
+  # hook runs ci-describe --check through .github/scripts/ci-doc-check,
+  # which fails, never passes, when ci-describe or this repo's record is
+  # missing (SKIP=ci-doc-fresh is the explicit way past it). Both live
+  # outside this repository, so CI cannot run it: the tests.yml pre-commit
+  # job skips it by id. Check-only; the failure names the --write command.
+  - repo: local
+    hooks:
+      - id: ci-doc-fresh
+        name: docs/CI.md matches the workflows (ci-describe --check)
+        language: system
+        entry: .github/scripts/ci-doc-check
+        files: ^(\.github/workflows/.*\.ya?ml|docs/CI\.md)$
+        pass_filenames: false
+
   # Phase 3 (Language) — Python: import order, format, lint. Tools match the
   # repo's yapf + isort + flake8 choice (python.md), not black/ruff.
   - repo: https://github.com/pycqa/isort
@@ -210,8 +225,7 @@ repos:
   # Phase 3 (Language) — Perl / perltidy: ACTIVE. Formatting is gated via the
   # pinned, self-contained combined docker image ghcr.io/harleypig/perl-tools
   # (built by .github/workflows/publish-tool-images.yml). The image is
-  # PRIVATE, so local runs and the CI pre-commit job must `docker login
-  # ghcr.io` first (see WORKFLOW.md). The image has no entrypoint, so the tool
+  # public, so no `docker login` is needed. It has no entrypoint, so the tool
   # is named; the check tidies each file to stdout and diffs it against the
   # source (no in-place write, no stray .tdy/.ERR files), failing if any file
   # is not tidy. Two hooks, one entry: bin/ is selected by `types: [perl]`
@@ -238,9 +252,8 @@ repos:
         files: ^tests/perl/.*\.(t|pm)$
 
   # Phase 3 (Language) — Perl / perlcritic: ACTIVE. Linting is gated via the
-  # same pinned, self-contained (PRIVATE) perl-tools image as perltidy above
-  # (built by publish-tool-images.yml; `docker login ghcr.io` required — see
-  # WORKFLOW.md). perlcritic handles multiple files natively and auto-discovers
+  # same pinned, self-contained, public perl-tools image as perltidy above
+  # (built by publish-tool-images.yml). perlcritic handles multiple files natively and auto-discovers
   # the repo-root .perlcriticrc (-> config/perl/perlcriticrc, the curated
   # core-severity-1 profile from F0), exiting non-zero on any violation. Split
   # into a bin/ hook and a tests/perl/ hook like perltidy; the tests hook

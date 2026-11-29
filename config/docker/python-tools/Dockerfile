@@ -1,6 +1,6 @@
 # Image for the repo's Python-runtime QA tools — yamllint and ansible-lint —
 # published to ghcr.io/harleypig/python-tools by
-# .github/workflows/publish-tool-images.yml (private package). It is the
+# .github/workflows/publish-tool-images.yml (public package). It is the
 # Python-tools batch ADR-0005 keeps out of code-tools (#370): a tool that
 # needs a Python runtime joins this image, not code-tools.
 #
@@ -30,8 +30,12 @@ FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9
 ARG YAMLLINT_VERSION=1.38.0
 ARG ANSIBLE_LINT_VERSION=26.6.0
 ARG ANSIBLE_VERSION=14.2.0
+# pip vendors msgpack and urllib3; the base image's pip carries fixable CVEs
+# in both (#746), so the venv's pip and the base's are pinned to a release.
+ARG PIP_VERSION=26.3
 
 RUN python3 -m venv /opt/venv \
+  && /opt/venv/bin/pip install --no-cache-dir "pip==${PIP_VERSION}" \
   && /opt/venv/bin/pip install --no-cache-dir \
     "yamllint==${YAMLLINT_VERSION}" \
     "ansible-lint==${ANSIBLE_LINT_VERSION}" \
@@ -39,11 +43,15 @@ RUN python3 -m venv /opt/venv \
 
 FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 
+ARG PIP_VERSION=26.3
+
 COPY --from=build /opt/venv /opt/venv
 
 # The wrapper runs under the caller's --user with HOME=/tmp, so ansible-lint
 # gets a writable cache; this user is only the default when none is given.
-RUN useradd --create-home --shell /bin/bash tool
+RUN python3 -m pip install --no-cache-dir --root-user-action=ignore \
+    "pip==${PIP_VERSION}" \
+  && useradd --create-home --shell /bin/bash tool
 
 ENV PATH="/opt/venv/bin:${PATH}"
 USER tool

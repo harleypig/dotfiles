@@ -107,10 +107,10 @@ repos:
       - id: yapf
         args: [-i, --style, config/yapf/style]
 
-  # Perl fixer (perltidy): ACTIVE. Same pinned PRIVATE perl-tools image as the
+  # Perl fixer (perltidy): ACTIVE. Same pinned public perl-tools image as the
   # check hooks in .pre-commit-config.yaml (keep the tag+digest of both fixers
   # below in SYNC with them and with bin/docker_wrapper image[perltidy] /
-  # image[perlcritic]; `docker login ghcr.io` required). It formats each file
+  # image[perlcritic]). It formats each file
   # in place (`-b -bext=/`, no backup); `-se` sends errors to stderr instead
   # of a stray .ERR file. Two hooks to match the check: bin/ by `types:
   # [perl]`, tests/perl/ by file name, since identify does not tag a .t file

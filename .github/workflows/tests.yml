@@ -232,8 +232,7 @@ jobs:
 
   pre-commit:
     runs-on: ubuntu-latest
-    permissions:
-      packages: read  # pull the private perltidy image for the perltidy hook
+    permissions: {}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -248,24 +247,14 @@ jobs:
       - name: Install pre-commit
         run: pip install --require-hashes -r .github/requirements/pre-commit.txt
 
-      # Several docker_image hooks pull PRIVATE ghcr.io/harleypig images —
-      # perltidy/perlcritic and, since ADR-0006, code-tools (shellcheck / shfmt
-      # / markdownlint). Log in so pre-commit can pull them.
-      # The token and actor reach the shell through env, never interpolated
-      # into the script text (#482).
-      - name: Log in to ghcr (private tool images)
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
-
       # no-commit-to-branch is a local-only guard; skip it in CI (the run on
-      # master would otherwise fail merely for being on master). The gitleaks
+      # master would otherwise fail merely for being on master). ci-doc-fresh
+      # needs ci-describe and a record that live outside this repository, so
+      # it cannot run here and is skipped by id (#746). The gitleaks
       # hook is a no-op here (it scans staged content); full secret scanning
       # is the security-scan skill's job.
       - name: Run pre-commit (check config)
-        run: SKIP=no-commit-to-branch pre-commit run --all-files --show-diff-on-failure
+        run: SKIP=no-commit-to-branch,ci-doc-fresh pre-commit run --all-files --show-diff-on-failure
 
   # Validate the xdg-audit program database: the pristine vendored mirror
   # against xdg-ninja's schema, and our local overlay against the overlay

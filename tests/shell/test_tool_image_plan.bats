@@ -237,17 +237,35 @@ tags_json() {
   assert_line 'tag=1.0.0'
 }
 
-@test "plan reads a denied or unknown repository as an empty series" {
+@test "plan reads an unknown repository as an empty series" {
   export TAGS_CODE=404 TAGS_BODY='{"errors":[{"code":"NAME_UNKNOWN"}]}'
 
   plan plan ghcr.io/o/x 1.0 "$CTX" ''
   assert_success
   assert_line 'tag=1.0.0'
+  assert_line 'build=true'
+}
 
-  export REALM_CODE=403 REALM_BODY='{"errors":[{"code":"DENIED"}]}'
-  plan plan ghcr.io/o/x 1.0 "$CTX" ''
-  assert_success
-  assert_line 'tag=1.0.0'
+# A fork PR's token is refused (#746). Naming <series>.0 there would claim a
+# tag the series may already be past, so the plan names no tag and says why.
+@test "plan reports a denied registry as unreadable, naming no tag" {
+  local code
+
+  for code in 401 403; do
+    REALM_CODE=$code REALM_BODY='{"errors":[{"code":"DENIED"}]}' \
+      plan plan ghcr.io/o/x 1.0 "$CTX" ''
+    assert_success
+    assert_line 'tag='
+    assert_line 'build=true'
+    assert_line --regexp '^reason=registry unreadable'
+    assert_line "hash=$(hash_of)"
+
+    TAGS_CODE=$code TAGS_BODY='{"errors":[{"code":"DENIED"}]}' \
+      plan plan ghcr.io/o/x 1.0 "$CTX" ''
+    assert_success
+    assert_line 'tag='
+    assert_line --regexp '^reason=registry unreadable'
+  done
 }
 
 @test "plan fails on any other registry error rather than guess a tag" {
