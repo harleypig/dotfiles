@@ -26,16 +26,16 @@
 # when consumers are re-pointed (ADR-0005 Phase 2 / ADR-0006).
 
 FROM koalaman/shellcheck:v0.11.0@sha256:61862eba1fcf09a484ebcc6feea46f1782532571a34ed51fedf90dd25f925a8d AS shellcheck
-FROM mvdan/shfmt:v3.13.1@sha256:f22f3936140be1ba02d493b5d2b91d0e8b4af93fd903e7f46c477822bca4a3be AS shfmt
+FROM mvdan/shfmt:v3.14.1@sha256:8c06884a35683d8763fba6c0d9484d11a61a96da65f8d497d6f625825a6043f2 AS shfmt
 FROM hadolint/hadolint:v2.15.1-alpine@sha256:a1d49ae1a4e83c1dbad26b8c1ad7588c8bd1e04f4866b34ad3cac50335198552 AS hadolint
-FROM ghcr.io/astral-sh/ruff:0.16.0@sha256:66bbffafa6a7c4c8aa59801497d15f9acfcc35078b266976d2c73524ebad71fb AS ruff
+FROM ghcr.io/astral-sh/ruff:0.17.6@sha256:2671e9bf3e50c24a88e731f209f9bf01c0360da6857ae36bca680b222efc3528 AS ruff
 # GitHub Actions linters (#482). actionlint checks workflow syntax,
 # expressions and types, and runs the shellcheck above over `run:` scripts
 # when it finds it on PATH. zizmor audits workflows and dependabot.yml for
 # security defects (template injection, persisted credentials, cooldowns);
 # its image is a glibc build, which runs on this base.
 FROM rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 AS actionlint
-FROM ghcr.io/zizmorcore/zizmor:1.30.1@sha256:a2eb396d886c053073405c7a980f2139ba2248ec172243cfa3841e57196e8101 AS zizmor
+FROM ghcr.io/zizmorcore/zizmor:1.33.1@sha256:ecd3ffe6158de1322e05a044ed43749bee12b1dccb7e1a7859bc6ac4b2a1c516 AS zizmor
 
 # Vale (prose linter, #385) plus the proselint style its config names. The
 # official jdkato/vale image ships a musl-linked binary that will not run on
@@ -44,7 +44,7 @@ FROM ghcr.io/zizmorcore/zizmor:1.30.1@sha256:a2eb396d886c053073405c7a980f2139ba2
 # network and the style version is pinned here with the binary. Every
 # download is checksum-verified (ADD --checksum): bump a version together
 # with its sha256.
-FROM busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec AS vale
+FROM busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 AS vale
 ARG VALE_VERSION=3.23.0
 ARG PROSELINT_VERSION=0.3.4
 ADD --checksum=sha256:cc35445a45186b8f0b01e11c01359694cf941e72cf6ab0fc44774f0e54c9d5fc \
@@ -61,7 +61,7 @@ RUN mkdir -p /out/styles \
 # lychee (link checker, #452). The musl release tarball: unlike Vale's, it is
 # static-pie linked, so it runs on this base — whose glibc (2.36) is too old
 # for the gnu build (needs 2.39). Checksum-verified like Vale's above.
-FROM busybox:1.37.0@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec AS lychee
+FROM busybox:1.38.0@sha256:a46257e06c82ad85242d0d38077d0a52d9896389ca60a1a59d3463db586e5fa4 AS lychee
 ARG LYCHEE_VERSION=0.24.2
 ADD --checksum=sha256:73657a111819a30c47c08352896796f23d64e4eb2b3ed39b6d32149241566fc5 \
   https://github.com/lycheeverse/lychee/releases/download/lychee-v${LYCHEE_VERSION}/lychee-x86_64-unknown-linux-musl.tar.gz \
