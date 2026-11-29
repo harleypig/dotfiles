@@ -116,3 +116,25 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+
+  # The QA tool images' bases, pinned by tag and digest (#711). Their tags
+  # are immutable (publish-tool-images.yml), so the tool-images check fails
+  # a bump PR until it also bumps each changed image's tag there; the
+  # consumers are re-pinned once the new tag publishes.
+  - package-ecosystem: docker
+    directories:
+      - /config/docker/code-tools
+      - /config/docker/perl-tools
+      - /config/docker/python-tools
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch

@@ -59,15 +59,15 @@ jobs:
           - tool: perl-tools
             context: config/docker/perl-tools
             modules: 'Perl::Tidy@20250912 Perl::Critic@1.156'
-            tag: '1.0.0'
+            tag: '1.0.1'
           - tool: code-tools
             context: config/docker/code-tools
             modules: ''
-            tag: 0.6.0
+            tag: 0.6.1
           - tool: python-tools
             context: config/docker/python-tools
             modules: ''
-            tag: '1.0.0'
+            tag: '1.0.1'
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
