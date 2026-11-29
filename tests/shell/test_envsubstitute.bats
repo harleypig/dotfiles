@@ -118,3 +118,22 @@ setup() {
   assert_output 'plain text'
   [[ -z $stderr ]]
 }
+
+# Regression (#737 - an empty argument read stdin): '' is an argument, so it
+# is processed as an empty template. stdin is a FIFO this test holds open for
+# writing, so a read of it never sees EOF and hangs until timeout ends the
+# run with 124.
+
+@test "envsubstitute treats an explicit empty argument as an empty template" {
+  local fifo="$BATS_TEST_TMPDIR/stdin" hold
+
+  mkfifo "$fifo"
+  exec {hold}<> "$fifo"
+
+  run --separate-stderr timeout 5 bin/envsubstitute '' <&"$hold"
+
+  exec {hold}<&-
+
+  assert_success
+  assert_output ''
+}
