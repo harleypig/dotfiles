@@ -185,6 +185,21 @@ repos:
         args: [--offline, --no-progress]
         files: ^\.github/(workflows/.*\.ya?ml|dependabot\.ya?ml)$
 
+  # docs/CI.md freshness (#746): a workflow edit must regenerate it. The
+  # hook runs ci-describe --check through .github/scripts/ci-doc-check,
+  # which fails, never passes, when ci-describe or this repo's record is
+  # missing (SKIP=ci-doc-fresh is the explicit way past it). Both live
+  # outside this repository, so CI cannot run it: the tests.yml pre-commit
+  # job skips it by id. Check-only; the failure names the --write command.
+  - repo: local
+    hooks:
+      - id: ci-doc-fresh
+        name: docs/CI.md matches the workflows (ci-describe --check)
+        language: system
+        entry: .github/scripts/ci-doc-check
+        files: ^(\.github/workflows/.*\.ya?ml|docs/CI\.md)$
+        pass_filenames: false
+
   # Phase 3 (Language) — Python: import order, format, lint. Tools match the
   # repo's yapf + isort + flake8 choice (python.md), not black/ruff.
   - repo: https://github.com/pycqa/isort
