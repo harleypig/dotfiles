@@ -629,6 +629,41 @@ teardown() {
   assert_output --partial "image alpine:3.20"
 }
 
+@test "trivy refuses an unwritable cache before docker runs" {
+  # A root-owned db/ (left by a trivy run as root on the same cache, #737)
+  # made trivy die mid-download with a bare "permission denied". Root
+  # ignores file modes, so the unwritable directory cannot be made there.
+  ((EUID != 0)) || skip "root ignores file permissions"
+
+  make_stub "$STUB" docker
+  cd "$BATS_TEST_TMPDIR"
+  mkdir -p cache/trivy/db
+  chmod 555 cache/trivy/db
+
+  run env "PATH=$STUB:$PATH" XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" \
+    "$ROOT/bin/trivy" image alpine:3.20
+  chmod 755 cache/trivy/db
+
+  assert_failure
+  assert_output --partial "$BATS_TEST_TMPDIR/cache/trivy/db"
+  assert_output --partial "chown"
+  refute [ -e "$STUB/docker.args" ]
+}
+
+@test "trivy runs with a writable cache" {
+  make_stub "$STUB" docker
+  cd "$BATS_TEST_TMPDIR"
+  mkdir -p cache/trivy/db
+
+  run env "PATH=$STUB:$PATH" XDG_CACHE_HOME="$BATS_TEST_TMPDIR/cache" \
+    "$ROOT/bin/trivy" image alpine:3.20
+  assert_success
+
+  run cat "$STUB/docker.args"
+  assert_output --partial "--volume $BATS_TEST_TMPDIR/cache/trivy:/cache"
+  assert_output --partial "--user $(id -u):$(id -g)"
+}
+
 @test "terraform plan forwards set cloud credentials by name" {
   make_stub "$STUB" docker
   cd "$BATS_TEST_TMPDIR"
