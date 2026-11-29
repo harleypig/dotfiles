@@ -228,3 +228,99 @@ arg=two words"
   assert_equal "$PWD" "$PROJECTS_DIR/foo"
   assert_file_not_exists "$LOG"
 }
+
+# A project root is a directory whose .git is a directory; one with no .git is
+# a group the walk descends into, to depth 3.
+make_root() {
+  mkdir -p "$PROJECTS_DIR/$1/.git"
+}
+
+@test "--list-roots walks groups to depth 3 and skips .git files" {
+  make_root top
+  make_root grp/nested
+  make_root grp/deeper/three
+  make_root grp/deeper/three/inside
+  make_root a/b/c/four
+  mkdir -p "$PROJECTS_DIR/grp/wt"
+  printf 'gitdir: /elsewhere\n' > "$PROJECTS_DIR/grp/wt/.git"
+
+  run "$PROJ" --list-roots
+  assert_success
+  assert_line top
+  assert_line grp/nested
+  assert_line grp/deeper/three
+  refute_line --partial inside
+  refute_line --partial four
+  refute_line --partial wt
+  refute_line grp
+}
+
+@test "--list-roots without PROJECTS_DIR errors" {
+  run env -u PROJECTS_DIR "$PROJ" --list-roots
+  assert_failure 1
+  assert_output --partial 'PROJECTS_DIR is not set'
+}
+
+@test "a bare name resolves to its unique nested project" {
+  make_root grp/spot
+  run "$PROJ" spot
+  assert_success
+  assert_output "$PROJECTS_DIR/grp/spot"
+}
+
+@test "a top-level directory wins over a nested project of the same name" {
+  mkdir -p "$PROJECTS_DIR/spot"
+  make_root grp/spot
+  run "$PROJ" spot
+  assert_success
+  assert_output "$PROJECTS_DIR/spot"
+}
+
+@test "several nested matches are offered in the menu" {
+  make_root a/spot
+  make_root b/spot
+  run --separate-stderr "$PROJ" spot <<< '2'
+  assert_success
+  assert_output "$PROJECTS_DIR/b/spot"
+  [[ $stderr == *"1) Go to $PROJECTS_DIR/a/spot"* ]]
+  assert_dir_not_exists "$PROJECTS_DIR/spot"
+}
+
+@test "several nested matches: Create still makes the top-level one" {
+  make_root a/spot
+  make_root b/spot
+  run "$PROJ" spot <<< '3'
+  assert_success
+  assert_dir_exists "$PROJECTS_DIR/spot"
+}
+
+@test "a bare name is never resolved by prefix" {
+  make_root grp/spotlight
+  run "$PROJ" spot <<< '3'
+  assert_failure 1
+  assert_dir_not_exists "$PROJECTS_DIR/spot"
+}
+
+@test "a directory with a .git file is not a match" {
+  mkdir -p "$PROJECTS_DIR/grp/spot"
+  printf 'gitdir: /elsewhere\n' > "$PROJECTS_DIR/grp/spot/.git"
+  run "$PROJ" spot <<< '3'
+  assert_failure 1
+}
+
+@test "-c on a unique nested name launches claude there" {
+  make_root grp/spot
+  run "$PROJ" spot -c
+  assert_success
+  run cat "$LOG"
+  assert_line "pwd=$PROJECTS_DIR/grp/spot"
+}
+
+@test "wrapper: a unique nested name cds into it" {
+  make_root grp/spot
+  eval "$(proj_wrapper)"
+
+  cd "$BATS_TEST_TMPDIR"
+  proj spot
+  assert_equal "$PWD" "$PROJECTS_DIR/grp/spot"
+}
