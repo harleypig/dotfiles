@@ -40,15 +40,6 @@ teardown() {
   assert_output --partial "Unknown option: bogus"
 }
 
-@test "snyk dispatches to npx with the expected arguments" {
-  make_stub "$STUB" npx
-  run env DOTFILES="$FAKE" "PATH=$STUB:$PATH" "$ROOT/bin/mymcp" snyk
-  assert_success
-
-  run cat "$STUB/npx.args"
-  assert_output --partial "-y snyk@latest mcp -t stdio"
-}
-
 @test "context7 dispatches to npx with the latest package" {
   local keydir="$BATS_TEST_TMPDIR/projects/private_dotfiles/api-key"
   mkdir -p "$keydir"
@@ -61,15 +52,6 @@ teardown() {
 
   run cat "$STUB/npx.args"
   assert_output "-y @upstash/context7-mcp@latest"
-}
-
-@test "github fails with a clear error when its token file is missing" {
-  run env PROJECTS_DIR="$BATS_TEST_TMPDIR/projects" DOTFILES="$FAKE" \
-    "$ROOT/bin/mymcp" github
-  assert_failure
-
-  run cat "$FAKE"/.mymcp/mymcp-github-*.log
-  assert_output --partial "api-key file not found"
 }
 
 @test "serena dispatches to docker with the image, project mount, config volume, and stdio flags" {
@@ -111,34 +93,6 @@ EOF
 
   run cat "$STUB/docker.args"
   assert_output --partial "run --rm -i --pull=always mcr.microsoft.com/playwright/mcp:latest --headless --isolated --allowed-origins http://localhost:3000"
-}
-
-@test "github reads its mcp-github token file and passes it to docker" {
-  # GitHub credentials live in their own store, not under api-key/ (bin/ghx
-  # owns it); mymcp reads this one by full path.
-  local keydir="$BATS_TEST_TMPDIR/projects/private_dotfiles/github"
-  mkdir -p "$keydir"
-  printf 'tok-abc123' > "$keydir/mcp-github"
-
-  # Docker stub records both its args and the token it received via the
-  # environment, so we can assert the file's contents reached the server.
-  cat > "$STUB/docker" << EOF
-#!/usr/bin/env bash
-printf '%s\n' "\$*" >> "$STUB/docker.args"
-printf '%s\n' "\$GITHUB_PERSONAL_ACCESS_TOKEN" >> "$STUB/docker.env"
-exit 0
-EOF
-  chmod +x "$STUB/docker"
-
-  run env PROJECTS_DIR="$BATS_TEST_TMPDIR/projects" DOTFILES="$FAKE" \
-    "PATH=$STUB:$PATH" "$ROOT/bin/mymcp" github
-  assert_success
-
-  run cat "$STUB/docker.args"
-  assert_output --partial "ghcr.io/github/github-mcp-server stdio --dynamic-toolsets --tools=get_me,search_code"
-
-  run cat "$STUB/docker.env"
-  assert_output "tok-abc123"
 }
 
 @test "xai-consult reads its grok key and execs the published server with it" {
@@ -193,6 +147,43 @@ esac"
   run cat "$FAKE"/.mymcp/mymcp-xai-consult-*.log
   assert_output --partial "api-key file not found"
   assert_file_not_exists "$cfg/bin/xai-consult-mcp.args"
+}
+
+# The github, snyk, spec-workflow and superhuman servers are disabled (#731 -
+# unused MCP servers): asking for one says so on stderr, exits 2 like an
+# unknown command, and launches nothing.
+@test "a disabled server prints a disabled message and exits 2" {
+  local server
+
+  make_stub "$STUB" npx
+  make_stub "$STUB" docker
+
+  for server in github snyk spec_dashboard spec_client superhuman; do
+    run --separate-stderr env DOTFILES="$FAKE" "PATH=$STUB:$PATH" \
+      "$ROOT/bin/mymcp" "$server"
+    assert_failure 2
+    assert_equal "$stderr" "[mymcp] $server is disabled (#731 - unused MCP servers)"
+
+    run cat "$FAKE"/.mymcp/mymcp-"$server"-*.log
+    assert_output --partial "$server is disabled"
+  done
+
+  assert_file_not_exists "$STUB/npx.args"
+  assert_file_not_exists "$STUB/docker.args"
+}
+
+@test "the usage line does not offer a disabled server" {
+  local server
+
+  run env DOTFILES="$FAKE" "$ROOT/bin/mymcp"
+  assert_failure 2
+
+  run cat "$FAKE"/.mymcp/mymcp-unknown-*.log
+  assert_output --partial "[mymcp] Usage:"
+
+  for server in github snyk spec_dashboard spec_client superhuman; do
+    refute_output --regexp "[< ]${server}[ >]"
+  done
 }
 
 # Regression (#696 - a leftover debug echo put the arguments on stderr).
