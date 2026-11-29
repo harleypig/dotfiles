@@ -2,7 +2,9 @@
 
 # Bash completion for the proj() shell wrapper.
 # Completes directory names under $PROJECTS_DIR, including nested
-# subdirectories (e.g. name1/subname2).
+# subdirectories (e.g. name1/subname2). A word with no '/' also matches
+# nested project roots by the prefix of their last component, so
+# 'proj spot<TAB>' can become 'proj group/spotlight/'.
 
 _proj() {
   local cur
@@ -12,8 +14,31 @@ _proj() {
 
   local matches=() d
   while IFS= read -r d; do
+    [[ ${d##*/} == .git ]] && continue
     matches+=("${d#"$PROJECTS_DIR"/}/")
   done < <(compgen -d -- "$PROJECTS_DIR/$cur")
+
+  # compgen -d follows completion-ignore-case, so the root match does too.
+  # The roots walk is bin/proj's; top-level roots compgen already offered.
+  if [[ -n $cur && $cur != */* ]]; then
+    local root base want=$cur fold=0
+
+    if [[ $(bind -v 2> /dev/null) == *'completion-ignore-case on'* ]]; then
+      fold=1
+      want=${cur,,}
+    fi
+
+    while IFS= read -r root; do
+      [[ $root == */* ]] || continue
+
+      base=${root##*/}
+      ((fold)) && base=${base,,}
+
+      if [[ $base == "$want"* ]]; then
+        matches+=("$root/")
+      fi
+    done < <(command proj --list-roots 2> /dev/null)
+  fi
 
   COMPREPLY=("${matches[@]}")
 

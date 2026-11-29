@@ -11,8 +11,15 @@ Usage: proj [name [-c|--claude [claude args...]]]
 Output the path to cd into: $PROJECTS_DIR or $PROJECTS_DIR/<name>.
 
 With no argument, outputs $PROJECTS_DIR.
-With a name, outputs $PROJECTS_DIR/<name> if it exists. If not, prompts to
-create it, output $PROJECTS_DIR, or cancel.
+With a name, outputs $PROJECTS_DIR/<name> if it exists. Otherwise a name
+with no '/' that is exactly the last component of one project root found
+under $PROJECTS_DIR (to depth 3) outputs that root. If several roots have
+that name they are offered alongside the prompt to create it, output
+$PROJECTS_DIR, or cancel; if none do, that prompt is offered alone.
+
+A project root is a directory whose .git is a directory. A directory with
+no .git is a group and is searched; one whose .git is a file (a worktree or
+submodule) is skipped.
 
 With -c or --claude after the name, cds to the project and runs claude
 instead, passing every later argument to claude unchanged. If the project
@@ -62,6 +69,27 @@ expand_proj_line() {
 }
 
 #-----------------------------------------------------------------------------
+# Print each project root under $1, relative to $PROJECTS_DIR, descending
+# through groups until depth 3. The shell completion reads this through the
+# undocumented --list-roots option, so the walk lives in one place.
+
+list_roots() {
+  local dir=$1 depth=${2:-1} d
+
+  for d in "$dir"/*/; do
+    [[ -d $d ]] || continue
+    d=${d%/}
+
+    if [[ -d $d/.git ]]; then
+      printf '%s\n' "${d#"$PROJECTS_DIR"/}"
+
+    elif [[ ! -e $d/.git ]] && ((depth < 3)); then
+      list_roots "$d" $((depth + 1))
+    fi
+  done
+}
+
+#-----------------------------------------------------------------------------
 launch_claude() {
   local target=$1 line dir
   local -a add_dirs=()
@@ -91,9 +119,15 @@ launch_claude() {
 }
 
 #-----------------------------------------------------------------------------
+list=0
+
 while [[ ${1-} == -* ]]; do
   case $1 in
     -h | --help) usage ;;
+    --list-roots)
+      list=1
+      shift
+      ;;
     *)
       warn "Unknown option: $1"
       exit 2
@@ -104,6 +138,11 @@ done
 if [[ -z ${PROJECTS_DIR:-} ]]; then
   warn "proj: PROJECTS_DIR is not set"
   exit 1
+fi
+
+if ((list)); then
+  list_roots "$PROJECTS_DIR"
+  exit 0
 fi
 
 if [[ $# -eq 0 ]]; then
@@ -126,18 +165,45 @@ elif [[ $# -gt 0 ]]; then
 fi
 
 target="$PROJECTS_DIR/$name"
+found=()
+
+if [[ ! -d $target && $name != */* ]]; then
+  while IFS= read -r root; do
+    if [[ ${root##*/} == "$name" ]]; then
+      found+=("$PROJECTS_DIR/$root")
+    fi
+  done < <(list_roots "$PROJECTS_DIR")
+
+  if ((${#found[@]} == 1)); then
+    target=${found[0]}
+  fi
+fi
 
 if [[ ! -d $target ]]; then
   create="Create $target"
   goto="Go to $PROJECTS_DIR"
   cancel="Cancel"
+  options=()
+
+  for root in "${found[@]}"; do
+    options+=("Go to $root")
+  done
 
   COLUMNS=1
   PS3="'$name' not found. Choose: "
+
+  if ((${#found[@]})); then
+    PS3="'$name' is in several groups. Choose: "
+  fi
+
   choice=''
 
-  select choice in "$create" "$goto" "$cancel"; do
+  select choice in "${options[@]}" "$create" "$goto" "$cancel"; do
     case $choice in
+      'Go to '"$PROJECTS_DIR"/*)
+        target=${choice#Go to }
+        break
+        ;;
       "$create")
         mkdir -p "$target"
         break
@@ -150,7 +216,7 @@ if [[ ! -d $target ]]; then
     esac
   done
 
-  [[ $choice == "$create" ]] || exit 1
+  [[ -d $target ]] || exit 1
 fi
 
 if ((claude)); then
