@@ -50,7 +50,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      packages: read  # pull the private code-tools image
     outputs:
       rc: ${{ steps.check.outputs.rc }}
       report: ${{ steps.check.outputs.report }}
@@ -59,13 +58,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Log in to ghcr (private code-tools image)
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ACTOR: ${{ github.actor }}
-        run: |
-          echo "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
 
       # GITHUB_TOKEN is forwarded by name (bin/lychee -e) so lychee's
       # github.com requests are authenticated and not rate-limited.

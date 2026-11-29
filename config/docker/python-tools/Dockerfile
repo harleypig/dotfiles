@@ -1,6 +1,6 @@
 # Image for the repo's Python-runtime QA tools — yamllint and ansible-lint —
 # published to ghcr.io/harleypig/python-tools by
-# .github/workflows/publish-tool-images.yml (private package). It is the
+# .github/workflows/publish-tool-images.yml (public package). It is the
 # Python-tools batch ADR-0005 keeps out of code-tools (#370): a tool that
 # needs a Python runtime joins this image, not code-tools.
 #

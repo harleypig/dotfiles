@@ -19,7 +19,7 @@
 # path above is unaffected.
 #
 # Built + pushed to ghcr.io/harleypig/code-tools by
-# .github/workflows/publish-tool-images.yml (private package). The image is
+# .github/workflows/publish-tool-images.yml (public package). The image is
 # versioned independently of the tools it holds (a changed pin publishes the
 # next patch tag on its own); the tool versions are the ARGs + FROM tags here,
 # kept in SYNC with the docker_wrapper image[] pins and the pre-commit hooks

@@ -1,7 +1,7 @@
 ---
 name: publish-tool-images
 
-# Build and push the repo's pinned QA tool images to ghcr (PRIVATE packages).
+# Build and push the repo's pinned QA tool images to ghcr (public packages).
 # Each matrix entry names a tool, its build context (Dockerfile dir), and its
 # tag. The Perl tools (perltidy, perlcritic) are built together into one
 # combined perl-tools image from the parameterized
@@ -82,12 +82,10 @@ jobs:
         with:
           persist-credentials: false
 
-      # Logged in on every event: the plan reads the highest tag's label from
-      # ghcr, and only the push step is gated to non-PR events. A PR whose
-      # token cannot log in (a fork) carries on: the label is then read
-      # anonymously.
+      # Only a push needs the login: the packages are public, so the plan
+      # reads the highest tag's label anonymously.
       - name: Log in to ghcr
-        continue-on-error: ${{ github.event_name == 'pull_request' }}
+        if: inputs.push
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}

@@ -1,6 +1,6 @@
 # Repository Workflow
 
-**Version:** v1.23.1
+**Version:** v1.23.2
 
 ## Purpose
 
@@ -515,13 +515,12 @@ does **not** touch a pre-existing system-perl + local::lib setup until it
 completes — `config/shell-startup/perl` prefers the vmgr-managed perlbrew only
 once it is present, and otherwise leaves the existing Perl environment alone.
 
-**The perl gates need a ghcr login.** The pre-commit `perltidy` and
+**The perl gates pull a public image.** The pre-commit `perltidy` and
 `perlcritic` hooks (and the `bin/perltidy` / `bin/perlcritic` docker wrappers)
-pull the one pinned, **private** combined `ghcr.io/harleypig/perl-tools` image
+pull the one pinned, public, combined `ghcr.io/harleypig/perl-tools` image
 built by
-[`publish-tool-images.yml`](../.github/workflows/publish-tool-images.yml). So a
-one-time `docker login ghcr.io -u <you>` with a `read:packages` token is
-required for those hooks to run locally; CI logs in with the workflow token.
+[`publish-tool-images.yml`](../.github/workflows/publish-tool-images.yml), so
+neither a local run nor CI needs a `docker login`.
 The image is `config/docker/perl-tools/Dockerfile` built with both modules in
 its `MODULES` build-arg, and has no entrypoint — each caller names the tool.
 Bumping a pinned module version is a SYNC — the module version in the

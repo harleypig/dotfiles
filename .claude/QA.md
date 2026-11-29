@@ -1,6 +1,6 @@
 # Quality Assurance
 
-**Version:** v1.10.3
+**Version:** v1.10.4
 
 ## Purpose
 
@@ -47,7 +47,7 @@ Every dimension from `qa.md`, with its status (**Active** / **Planned** +link
 | # | Dimension | Status | This repo |
 |---|-----------|--------|-----------|
 | 1 | Format | **Active** | `shfmt`, `yapf`, `isort`, `prettier`, `markdownlint-fix`, trailing-whitespace, end-of-file-fixer, mixed-line-ending `--fix=lf` (fix config). **Line endings** are gated by `forbid-crlf`, a check-only pygrep hook that fails on any CRLF line (mixed-line-ending's own `--fix=no` misses a file that is CRLF throughout). The vendored xdg-ninja mirror (`config/xdg-audit/{programs,json-schema}/`) is exempt and marked `-text` in `.gitattributes`, because it stays byte-identical to upstream — `programs/mintty.json` is CRLF there (#604). |
-| 2 | Lint | **Active** | `shellcheck`, `yamllint` (docker-image hook on the pinned private `ghcr.io/harleypig/python-tools` image, which also backs `bin/ansible-lint` — #370), `markdownlint`, `flake8` (with mccabe `C901` at `max-complexity = 10`, `config/flake8` — #496); **Perl** `perltidy` + `perlcritic` (severity 1, set in the curated core-only `config/perl/perlcriticrc`) via pinned private ghcr **docker-image** pre-commit hooks on the combined `ghcr.io/harleypig/perl-tools` image (`docker login` required — see `WORKFLOW.md`), over `bin/` and over `tests/perl/` `*.t` / `*.pm` (separate `-tests` hooks; the test code is linted against `config/perl/perlcriticrc-tests` — see *Notes*, #647) |
+| 2 | Lint | **Active** | `shellcheck`, `yamllint` (docker-image hook on the pinned public `ghcr.io/harleypig/python-tools` image, which also backs `bin/ansible-lint` — #370), `markdownlint`, `flake8` (with mccabe `C901` at `max-complexity = 10`, `config/flake8` — #496); **Perl** `perltidy` + `perlcritic` (severity 1, set in the curated core-only `config/perl/perlcriticrc`) via pinned public ghcr **docker-image** pre-commit hooks on the combined `ghcr.io/harleypig/perl-tools` image, over `bin/` and over `tests/perl/` `*.t` / `*.pm` (separate `-tests` hooks; the test code is linted against `config/perl/perlcriticrc-tests` — see *Notes*, #647) |
 | 3 | Type-check | **Off** | No type checker. `pyright` was removed when `config/claude/hooks` (its only typed surface) was extracted to the dotagents repo; the small remaining first-party Python (`tests/lint/prose_wrap.py`, `tests/python/test_prose_wrap.py`) is not type-checked. Revisit if a substantial typed Python surface returns. |
 | 4 | Code smell / complexity | **Active (partial)** | Python: flake8's mccabe `C901` gates cyclomatic complexity above 10 (see Lint). Bash: `shellcheck` catches some; no dedicated bash complexity tool. Acknowledged gap, no tracked owner yet. |
 | 5 | Security | **Active (partial)** | Secrets: `gitleaks` + `detect-private-key` (commit-time check) **plus `trufflehog`** — PR-time *verified* scan in CI (`secret-scan.yml`, non-required for now). SCA / supply-chain: Dependabot alerts + version updates (`.github/dependabot.yml`). SAST: `semgrep` via the `security-scan` skill; **Checkmarx evaluated & declined** (commercial, no free tier — disproportionate). **`Snyk` & `CodeFactor` evaluated (2026-06-19) & not formalized** — both are hosted SaaS App checks that fail this repo's *worthwhile-results* bar (`security-scan` §4 escape hatch): no real dependency tree, so Snyk is a near-noise advisory check, and CodeFactor only re-runs ShellCheck/yamllint already gated locally. **Snyk dropped (uninstall the App); CodeFactor kept as a passive, non-required badge.** Supply-chain posture: **OpenSSF Scorecard** (`scorecard.yml`, weekly + on push to `master`), its standing decisions in *Scorecard decisions* below. DAST: **N/A** (no running service). Deeper triage → `security-scan` skill. |
@@ -126,7 +126,7 @@ code changed (see `CHANGELOG.md`).
   forward — `CHANGELOG.md` is frozen (2026-09-16) and git log + PR bodies
   are the record — so there is no regenerate-and-commit prep action in the
   QA pipeline.
-- **Perl QA is Active** — `perltidy` + `perlcritic` gate via pinned private
+- **Perl QA is Active** — `perltidy` + `perlcritic` gate via pinned public
   ghcr docker-image pre-commit hooks (dim 2), `Test::Pod` + non-gating
   Devel::Cover coverage in the suite (dim 6). Tooling *scope* decisions (what
   was skipped/declined/deferred: Test::Perl::Critic, Test::Pod::Coverage, perl

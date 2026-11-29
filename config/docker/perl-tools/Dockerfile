@@ -20,7 +20,7 @@
 # compiler (docker.md).
 #
 # Built + pushed to ghcr.io/harleypig/<tool> by
-# .github/workflows/publish-tool-images.yml (private packages).
+# .github/workflows/publish-tool-images.yml (public packages).
 
 FROM perl:5.40@sha256:ea7860c23ff1ac6cc4bdae5a9d14ac9fe8bfb508b350d98f0bc7eef7d01f6344 AS build
 
