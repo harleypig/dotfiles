@@ -217,7 +217,15 @@ lazy-load stays in `config/shell-startup/<language>`. Run `vmgr help` for usage.
 ### MCP and Integration
 
 **mymcp**
-Custom MCP (Model Context Protocol) related utility or wrapper.
+Launcher for local stdio MCP (Model Context Protocol) servers.
+`mymcp <server>` starts the named server in the foreground, through `npx`,
+`docker run` or a local executable, after reading any API token it needs
+from the private api-key store, so the token is never exported into every
+shell. Each run logs to `$DOTFILES/.mymcp/`. A disabled or unknown server
+exits 2 with a message on stderr. To use a server, register it with the MCP
+client once, at the scope its header comment in the script names:
+`claude mcp add <name> -- mymcp <server>`. With no argument it exits 2 and
+writes a usage line naming the servers it knows to its log.
 
 ## Wrapper Scripts
 
