@@ -73,6 +73,8 @@ repos:
         entry: ghcr.io/harleypig/code-tools:0.6.1@sha256:ad9d3490997b44f8250a85b7d9f89f21a866abe46783746359ca5cc3ee752bcc markdownlint
         args: [--fix]
         types: [markdown]
+        # ci-describe generates it and refuses a hand-edited block.
+        exclude: ^docs/CI\.md$
 
   # prose-wrap --fix: the auto-fix companion to the check-only prose-wrap
   # hook in .pre-commit-config.yaml. Reflows only the plain, unindented prose
@@ -90,7 +92,7 @@ repos:
         language: system
         entry: python3 tests/lint/prose_wrap.py --fix
         files: ^(README\.md|docs/.*\.md|\.claude/.*\.md)$
-        exclude: ^docs/packages\.md$
+        exclude: ^docs/(packages|CI)\.md$
 
   # Phase 3 (Language) — Python fixers (manual). Same scope-exclude as the
   # check config; flake8 has no fix variant (lint-only). Run isort before yapf.
