@@ -1,8 +1,9 @@
 #!/usr/bin/env bats
 
-# config/shell-startup/zzz-check-dotfiles-remote warns on stderr while the
-# dotfiles checkout's origin still names harleypig/dotfiles, which moved to
-# Harleypig-LLC/dotfiles (dotagents#296 - move dotfiles to Harleypig-LLC).
+# config/shell-startup/zzz-check-dotfiles-remote warns on stderr, in an
+# interactive shell only, while the dotfiles checkout's origin still names
+# harleypig/dotfiles, which moved to Harleypig-LLC/dotfiles (dotagents#296 -
+# move dotfiles to Harleypig-LLC).
 # The module is sourced in a fresh bash child against a throwaway repo, so
 # the real checkout's remote is never read or changed.
 
@@ -18,19 +19,30 @@ setup() {
   make_test_repo "$REPO"
 }
 
-# Source the module with DOTFILES=$1; print "rc=<status>" on stdout after it,
-# so a test can tell the module returned normally. bats `run` merges stderr
-# into $output, so stdout-only checks use --separate-stderr.
+# Source the module with DOTFILES=$1 in a bash child, interactive unless $2
+# is "noninteractive"; print "rc=<status>" on stdout after it, so a test can
+# tell the module returned normally. The module only warns in an interactive
+# shell, and `set -i` cannot turn one on after start, hence `bash -i`.
+# Without a tty, `bash -i` prints job-control notices on stderr at startup,
+# so the module's own stderr goes to a file and is read back into $stderr.
 run_module() {
+  local -a bashflags=(--norc)
+
+  [[ ${2:-} == noninteractive ]] || bashflags+=(-i)
+
+  local errf="$BATS_TEST_TMPDIR/module.err"
+
   # shellcheck disable=SC2016  # expanded by the inner bash -c, not here
-  run --separate-stderr bash --norc -c '
+  run --separate-stderr bash "${bashflags[@]}" -c '
     root=$1
     DOTFILES=$2
     havecmd() { command -v "$1" > /dev/null; }
 
-    source "$root/config/shell-startup/zzz-check-dotfiles-remote"
+    source "$root/config/shell-startup/zzz-check-dotfiles-remote" 2> "$3"
     echo "rc=$?"
-  ' _ "$ROOT" "$1"
+  ' _ "$ROOT" "$1" "$errf"
+
+  stderr=$(< "$errf")
 }
 
 set_origin() { git -C "$REPO" remote add origin "$1"; }
@@ -141,15 +153,26 @@ assert_warns_with() {
 @test "no git on PATH prints nothing and returns normally" {
   set_origin git@github.com:harleypig/dotfiles.git
 
+  local errf="$BATS_TEST_TMPDIR/module.err"
+
   # shellcheck disable=SC2016  # expanded by the inner bash -c, not here
-  run --separate-stderr bash --norc -c '
+  run --separate-stderr bash --norc -i -c '
     DOTFILES=$2
     havecmd() { false; }
 
-    source "$1/config/shell-startup/zzz-check-dotfiles-remote"
+    source "$1/config/shell-startup/zzz-check-dotfiles-remote" 2> "$3"
     echo "rc=$?"
-  ' _ "$ROOT" "$REPO"
+  ' _ "$ROOT" "$REPO" "$errf"
 
+  assert_output 'rc=0'
+  assert_equal "$(< "$errf")" ''
+}
+
+@test "a non-interactive shell prints nothing for an old origin" {
+  set_origin git@github.com:harleypig/dotfiles.git
+  run_module "$REPO" noninteractive
+
+  assert_success
   assert_output 'rc=0'
   assert_equal "$stderr" ''
 }
