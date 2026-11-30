@@ -2,12 +2,15 @@
 
 # Warn while this checkout's origin still names harleypig/dotfiles, which
 # moved to Harleypig-LLC/dotfiles on 2026-11-29 (dotagents#296 - move dotfiles
-# to Harleypig-LLC). The warning is meant to nag on every shell until origin
-# is repointed; it goes to stderr, so stdout stays clean for scp/rsync and
-# `ssh host cmd`. Retire this module once every machine has been repointed.
+# to Harleypig-LLC). The warning is meant to nag on every interactive shell
+# until origin is repointed; scripts, cron and editor subshells stay quiet,
+# and it goes to stderr, so stdout stays clean. Retire this module once every
+# machine has been repointed.
 #
 # Cost: one `git config --get`, no network. A missing checkout, a missing git
 # or an origin that is already correct prints nothing.
+
+[[ $- == *i* ]] || return 0
 
 [[ -e $DOTFILES/.git ]] || return 0
 
